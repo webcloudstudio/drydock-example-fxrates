@@ -1,0 +1,191 @@
+{
+  "schema_version": 5,
+  "recorded_at": "2026-11-05T03:31:42+00:00",
+  "target": "FxRates",
+  "verdict": "PASSED",
+  "verdict_line": "FxRates: PASSED \u2014 10 of 10",
+  "statement": "FxRates: PASSED \u2014 10 of 10\n\n  st-001  MET       [\"sh\", \"sources/run.sh\"] exited 0; governed_gate full: PASS, return_code 0, 'FxRates: 35 passed, 0 failed (of 35)'; sources/run.sh:1-20 is the grader whose exit status is the acceptance verdict\n  st-002  MET       observation st-009: bin/test.sh exited 0, '304 passed, 1 skipped in 12.96s'; bin/test.sh:24-33 runs `python -m pytest -q` in .venv and exits with its status; bin/test.sh is POSIX sh (#!/bin/sh, set -eu, no bashisms)\n  st-003  MET       grader judgement\n  st-004  MET       governed_gate PASS H1: GET /health; governed_gate PASS S-start: serve --port answered /health (run.sh start_server)\n  st-005  MET       governed_gate PASS H5: /rates/2025-01-18 returned date 2025-01-17; governed_gate PASS H6: /rates/2024-12-31 returned 404; governed_gate PASS H16: /convert with date 2024-12-01 returned 404; fxrates_app/effective.py resolves the effective date\n  st-006  MET       governed_gate PASS H9-H12: exact rate/result strings matched, e.g. 40482.94 for EUR->JPY 250.25; governed_gate PASS H17, H18, H20: history min/max/mean matched; fxrates_app/convert.py:31-34 quantize with ROUND_HALF_EVEN to 6 and 2 decimals; fxrates_app/summary.py:77 mean quantized with ROUND_HALF_EVEN\n  st-007  MET       governed_gate PASS H7: /rates/2025-13-01 returned 422; governed_gate PASS H14: missing amount returned 422; governed_gate PASS H15: amount=abc returned 422; governed_gate PASS H21: malformed start date returned 422; governed_gate PASS H13 and H19: unknown currencies XXX and HRK returned 404\n  st-008  MET       grader judgement\n  st-009  MET       [\"unshare\", \"-rn\", \"sh\", \"bin/test.sh\"] exited 0; observation st-009: `unshare -rn sh bin/test.sh` exited 0, '304 passed, 1 skipped'\n  st-010  MET       grader judgement",
+  "complete": true,
+  "governed_gate": {
+    "name": "full",
+    "outcome": "PASS",
+    "argv": [
+      "sh",
+      "sources/run.sh"
+    ],
+    "return_code": 0,
+    "duration_ms": 30429,
+    "detail": "",
+    "timed_out": false,
+    "build_identity": "b1934d70d3da8b95",
+    "stdout": "PASS A1: fxrates init\nPASS A2: fxrates load /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/sources/eurofxref-hist_2025-01.csv\nPASS A3: fxrates load /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/sources/eurofxref-hist_2025-01.csv\nPASS A4: fxrates load /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/sources/eurofxref-hist_bad.csv\nPASS A5: fxrates load /tmp/tmp.LEs7ZU7skb/no-such-file.csv\nPASS U1: fxrates \nPASS U2: fxrates frobnicate\nPASS U3: fxrates load\nPASS U4: fxrates serve --port notaport\nPASS H1: GET /health\nPASS H2: GET /stats\nPASS H3: GET /currencies\nPASS H4: GET /rates/2025-01-17\nPASS H5: GET /rates/2025-01-18\nPASS H6: GET /rates/2024-12-31\nPASS H7: GET /rates/2025-13-01\nPASS H8: GET /rates/latest\nPASS H9: GET /convert?from=USD&to=GBP&amount=100&date=2025-01-17\nPASS H10: GET /convert?from=EUR&to=JPY&amount=250.25&date=2025-01-05\nPASS H11: GET /convert?from=GBP&to=EUR&amount=1000\nPASS H12: GET /convert?from=SEK&to=CNY&amount=12345.67&date=2025-01-20\nPASS H13: GET /convert?from=USD&to=XXX&amount=1\nPASS H14: GET /convert?from=USD&to=GBP\nPASS H15: GET /convert?from=USD&to=GBP&amount=abc\nPASS H16: GET /convert?from=USD&to=GBP&amount=10&date=2024-12-01\nPASS H17: GET /history/USD?start=2025-01-20&end=2025-01-24\nPASS H18: GET /history/CHF?start=2025-01-27\nPASS H19: GET /history/HRK\nPASS H20: GET /history/USD?start=2025-02-01\nPASS H21: GET /history/GBP?start=2025-01-31-x\nPASS L1: fxrates load /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/sources/eurofxref-hist_2025-02-03_04.csv\nPASS L2: GET /stats\nPASS L3: GET /rates/latest\nPASS L4: GET /rates/2025-02-01\nPASS L5: GET /history/AUD?start=2025-01-30\nFxRates: 35 passed, 0 failed (of 35)\n",
+    "stderr": ""
+  },
+  "criteria": [
+    {
+      "criterion_id": "st-001",
+      "verdict": "MET",
+      "rationale": "The governed gate `sh sources/run.sh` exited 0 with 35 of 35 checks passing.",
+      "evidence": [
+        "[\"sh\", \"sources/run.sh\"] exited 0",
+        "governed_gate full: PASS, return_code 0, 'FxRates: 35 passed, 0 failed (of 35)'",
+        "sources/run.sh:1-20 is the grader whose exit status is the acceptance verdict"
+      ]
+    },
+    {
+      "criterion_id": "st-002",
+      "verdict": "MET",
+      "rationale": "bin/test.sh ran green with exit 0 and 304 passed, 1 skipped, and the script propagates pytest's status.",
+      "evidence": [
+        "observation st-009: bin/test.sh exited 0, '304 passed, 1 skipped in 12.96s'",
+        "bin/test.sh:24-33 runs `python -m pytest -q` in .venv and exits with its status",
+        "bin/test.sh is POSIX sh (#!/bin/sh, set -eu, no bashisms)"
+      ]
+    },
+    {
+      "criterion_id": "st-003",
+      "verdict": "MET",
+      "rationale": "Probed in a fresh temporary store: a good file loaded 176 rows, a file with an invalid rate exited 3 with nothing on stdout and no rows changed, and an overwrite replaced the existing rate as text.",
+      "evidence": [
+        "grader judgement"
+      ]
+    },
+    {
+      "criterion_id": "st-004",
+      "verdict": "MET",
+      "rationale": "The grader's serve run answered GET /health with 200 and {\"status\":\"ok\"} on the random local port.",
+      "evidence": [
+        "governed_gate PASS H1: GET /health",
+        "governed_gate PASS S-start: serve --port answered /health (run.sh start_server)"
+      ]
+    },
+    {
+      "criterion_id": "st-005",
+      "verdict": "MET",
+      "rationale": "Requests resolve to the latest publication on or before the date, and return 404 when none exists.",
+      "evidence": [
+        "governed_gate PASS H5: /rates/2025-01-18 returned date 2025-01-17",
+        "governed_gate PASS H6: /rates/2024-12-31 returned 404",
+        "governed_gate PASS H16: /convert with date 2024-12-01 returned 404",
+        "fxrates_app/effective.py resolves the effective date"
+      ]
+    },
+    {
+      "criterion_id": "st-006",
+      "verdict": "MET",
+      "rationale": "The known conversion and history answers matched exactly, and the code uses ROUND_HALF_EVEN at each quantize point.",
+      "evidence": [
+        "governed_gate PASS H9-H12: exact rate/result strings matched, e.g. 40482.94 for EUR->JPY 250.25",
+        "governed_gate PASS H17, H18, H20: history min/max/mean matched",
+        "fxrates_app/convert.py:31-34 quantize with ROUND_HALF_EVEN to 6 and 2 decimals",
+        "fxrates_app/summary.py:77 mean quantized with ROUND_HALF_EVEN"
+      ]
+    },
+    {
+      "criterion_id": "st-007",
+      "verdict": "MET",
+      "rationale": "Malformed dates, bad amounts, and missing parameters return 422, and unknown currencies return 404.",
+      "evidence": [
+        "governed_gate PASS H7: /rates/2025-13-01 returned 422",
+        "governed_gate PASS H14: missing amount returned 422",
+        "governed_gate PASS H15: amount=abc returned 422",
+        "governed_gate PASS H21: malformed start date returned 422",
+        "governed_gate PASS H13 and H19: unknown currencies XXX and HRK returned 404"
+      ]
+    },
+    {
+      "criterion_id": "st-008",
+      "verdict": "MET",
+      "rationale": "Application code reaches the database only through the shipped persistence library, with the DSN chosen from DATABASE_URL, and rates are stored as text.",
+      "evidence": [
+        "grader judgement"
+      ]
+    },
+    {
+      "criterion_id": "st-009",
+      "verdict": "MET",
+      "rationale": "bin/test.sh exited 0 under `unshare -rn`, which runs with no network namespace.",
+      "evidence": [
+        "[\"unshare\", \"-rn\", \"sh\", \"bin/test.sh\"] exited 0",
+        "observation st-009: `unshare -rn sh bin/test.sh` exited 0, '304 passed, 1 skipped'"
+      ]
+    },
+    {
+      "criterion_id": "st-010",
+      "verdict": "MET",
+      "rationale": "The fetch tests replace download_archive with a stub, cover a successful load, and cover failed downloads that exit 1 with nothing stored.",
+      "evidence": [
+        "grader judgement"
+      ]
+    }
+  ],
+  "guardrail_ids": [],
+  "observations": [
+    {
+      "criterion_id": "st-001",
+      "kind": "command",
+      "source": "[\"sh\", \"sources/run.sh\"]",
+      "return_code": 0,
+      "pinned": "MET",
+      "detail": "[\"sh\", \"sources/run.sh\"] exited 0",
+      "output": "PASS H8: GET /rates/latest\nPASS H9: GET /convert?from=USD&to=GBP&amount=100&date=2025-01-17\nPASS H10: GET /convert?from=EUR&to=JPY&amount=250.25&date=2025-01-05\nPASS H11: GET /convert?from=GBP&to=EUR&amount=1000\nPASS H12: GET /convert?from=SEK&to=CNY&amount=12345.67&date=2025-01-20\nPASS H13: GET /convert?from=USD&to=XXX&amount=1\nPASS H14: GET /convert?from=USD&to=GBP\nPASS H15: GET /convert?from=USD&to=GBP&amount=abc\nPASS H16: GET /convert?from=USD&to=GBP&amount=10&date=2024-12-01\nPASS H17: GET /history/USD?start=2025-01-20&end=2025-01-24\nPASS H18: GET /history/CHF?start=2025-01-27\nPASS H19: GET /history/HRK\nPASS H20: GET /history/USD?start=2025-02-01\nPASS H21: GET /history/GBP?start=2025-01-31-x\nPASS L1: fxrates load /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/sources/eurofxref-hist_2025-02-03_04.csv\nPASS L2: GET /stats\nPASS L3: GET /rates/latest\nPASS L4: GET /rates/2025-02-01\nPASS L5: GET /history/AUD?start=2025-01-30\nFxRates: 35 passed, 0 failed (of 35)"
+    },
+    {
+      "criterion_id": "st-009",
+      "kind": "command",
+      "source": "[\"unshare\", \"-rn\", \"sh\", \"bin/test.sh\"]",
+      "return_code": 0,
+      "pinned": "MET",
+      "detail": "[\"unshare\", \"-rn\", \"sh\", \"bin/test.sh\"] exited 0",
+      "output": "=== test started at 2026-11-04 22:30:21 ===\nWorking dir: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates\n---\n........................................................................ [ 23%]\n........................................................................ [ 47%]\n........................................................................ [ 70%]\n............................s........................................... [ 94%]\n.................                                                        [100%]\n304 passed, 1 skipped in 12.96s\n=== test finished at 2026-11-04 22:30:37 with exit 0 ==="
+    }
+  ],
+  "blockers": [],
+  "attestations": [],
+  "kit_faults": [],
+  "warnings": [],
+  "improvements": [
+    "st-002 and st-003 have an empty `command`, so they rely on inference. Attach `command: [\"sh\", \"bin/test.sh\"]` to st-002 so the gate pins it.",
+    "Add an explicit tie-rounding case to the grader (for example, a conversion whose result ends exactly in 5 at the third decimal). The known answers do not exercise half-to-even ties, so st-006's rounding rule is currently only verified by reading the code.",
+    "Give st-003's atomicity and replacement clauses their own grader checks (exit 3 with zero rows changed, and a same-key overwrite), as the probe above did by hand."
+  ],
+  "identities": {
+    "code": "b6b8944009f4f0d4736b6e48a8c328006c9024c6",
+    "sea_trials": "61c37099f28b462d12a5c4a7ea343875b807b18eda1e9a3f58491d80fe623f52",
+    "blueprint": {
+      "ARCHITECTURE.md": "45bebd75157fd8b63549cee0b147eefb03202f171fce73a52672d97de0d3803f",
+      "ARCHITECTURE_compact.md": "7dfcb37098a01e1d1ba8dc0712b55cc455067ff62b2e178a9e58fe3b00efb6ad",
+      "DATABASE.md": "5bae89de5e6263e687378584a4dadd683525a964319aa63e3cd6bdcc1e1b97c9",
+      "DATABASE_compact.md": "0c1e62770446680dff92fd42e330563514d386c9a66d1a3d4ee60755d6ebab6a",
+      "FEATURE-CliEntry.md": "10bf78c3688d7a6c86cf825262646e9d3a912ee78d70d5b4add34e3119a4cf25",
+      "FEATURE-CliHelp.md": "b3031317e66c42cbffdc76100d19b9250ccb53ef5a2b4cc194e9e97b6cb917c5",
+      "FEATURE-CliUsage.md": "868a11039e6ff8620c04aa0e29183d1af9dfe1a99f2a230d4e347ad4f01d3359",
+      "FEATURE-Convert.md": "ca5d63d58984807c6af465275cb033035c955c46963fc74891688587a7fb85fe",
+      "FEATURE-ConvertLatest.md": "20c819e57a51cd91ed078f6587402fff6e26aaa38846e1410cee874559eb2576",
+      "FEATURE-Currencies.md": "98ab176b0fd8c3e7d74a9db0162a446c245f494e78e26a9848a9a9c2d112545f",
+      "FEATURE-EcbParser.md": "6667487d56eec59c372650b006225a79e516d693d96529081430e93c3e986e4d",
+      "FEATURE-EffectiveDate.md": "7113fa5edbf7c716d80be9b68baec0cafe9a723c83f1020cd9b036afebdad31f",
+      "FEATURE-EurBase.md": "b45c6b83c7a53a6e85281909eb1dae84464e6b93452aced67f93364e87bec0eb",
+      "FEATURE-Fetch.md": "9bf61417ca62754341ae01ec23022efe263c71035788654b8bfdd0d59d20fd38",
+      "FEATURE-FetchFailure.md": "821517afbc5f3c400e9c2710eb8a34e416369ecac8238f9bfa6ea50f3f9db87b",
+      "FEATURE-Health.md": "a03fce26b8d6c9cdf1442c610857585adce4363eaced49a0a35e5e45a733655c",
+      "FEATURE-History.md": "83c5f8164f00870b58bf003ebfaf7d4832fea9b3a29e481f8dd8dd2940dc005c",
+      "FEATURE-HistoryEmpty.md": "072fa4cfe151ceba63d7e7905dfc42c6d51631c76a40b5ae7c3142c9bba7f0e8",
+      "FEATURE-HistoryUnknown.md": "96c3ec06aea99f14881b3abfd3b889e9e688b7f32dd851764b33caaacb8e753d",
+      "FEATURE-Init.md": "c45521ae27f847aa0046cd8913462ce8912311a0bc0b91bbd3bbb061ebf5bb9e",
+      "FEATURE-LoadCommand.md": "1782dda7d5b6ac20d47fd469a12d6bc02e659770fc5efea70c7921716da2e303",
+      "FEATURE-LoadUnreadable.md": "58f39fe9cb4e3670e40ef768b9a83c927828830164abd9db0918be6ce0ea8559",
+      "FEATURE-LoadVisibility.md": "cd7c446c3784d0f12904aaae7dba38e1ca2265b6b163e81a5b06712a5937e146",
+      "FEATURE-OfflineTests.md": "084e05490cda2ba277d2fe20024a49971f8116a7697a0b971bfa2ae182d403cd",
+      "FEATURE-RateStorage.md": "b8124c7668c6d3f23653eb2e3b520883af223a8d8dcd3af4108198c3c2f84a69",
+      "FEATURE-RatesByDate.md": "b24e09432354e3e06a511238771f5aed31242db9d3920223d1bbb420846bec42",
+      "FEATURE-RatesLatest.md": "4f0347724ca8732145177755645de170d079461b3212db035a52a9f1e6fc74d0",
+      "FEATURE-RequestValidation.md": "12ff0d6c0133aef7f66da659664390e2f98a8975ac5900f12630b865740d8f75",
+      "FEATURE-ServeCommand.md": "f8402b5afc51788327e6167f0319d24153990a33e5bc92c11acb59827fa5af4a",
+      "FEATURE-Stats.md": "8d5c0c2084dac3b373da307e78b405bd25b051cfdeee7ea2391bee324c1c9354",
+      "FEATURE-WebServer.md": "e30ac732e70ccfee794199fd08a3f25b6405608e927b70a46dce3aeba6a107df",
+      "VERIFICATION.md": "41b7ca7a35b8ff547f58c52eb04ad30a02720ebb55ebfc2e8cde6b9f504fa489"
+    }
+  },
+  "execution_id": "20261105.033037.752Z-e0bfbc78"
+}

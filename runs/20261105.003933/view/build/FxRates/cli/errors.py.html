@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/cli/errors.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/cli/errors.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/cli/errors.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Exit-code convention and the error types the dispatcher translates into exit codes.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+EXIT_OK = 0
+EXIT_OPERATIONAL = 1
+EXIT_USAGE = 2
+EXIT_REJECTED_FILE = 3
+
+
+class OperationalError(Exception):
+    &quot;&quot;&quot;An expected failure of a command; main reports it on stderr and returns EXIT_OPERATIONAL.&quot;&quot;&quot;
+
+
+class UsageError(Exception):
+    &quot;&quot;&quot;A malformed command line; main returns EXIT_USAGE. The message is written to stderr first.&quot;&quot;&quot;
+</pre></article>
+</main>
+</body>
+</html>

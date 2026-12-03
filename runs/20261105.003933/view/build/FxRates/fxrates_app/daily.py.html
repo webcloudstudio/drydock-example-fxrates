@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/daily.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/daily.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/daily.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Rates published on one effective date: every stored rate of the latest publication on or before a date.
+
+Rates are returned as the stored text, never converted through a float. Nothing is cached: each
+call reads the repository.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from fxrates_app.effective import effective_date
+from fxrates_app.summary import BASE_CURRENCY
+from persistence import Database
+
+__all__ = [&quot;rates_on&quot;]
+
+
+def rates_on(db: Database, requested: str) -&gt; dict[str, object] | None:
+    &quot;&quot;&quot;Return the publication for ``requested``, or ``None`` when none is on or before it.&quot;&quot;&quot;
+    effective = effective_date(db, requested)
+    if effective is None:
+        return None
+    return _publication(db, effective, requested)
+
+
+def latest(db: Database) -&gt; dict[str, object] | None:
+    &quot;&quot;&quot;Return the latest stored publication, or ``None`` when the store holds no rates.&quot;&quot;&quot;
+    effective = effective_date(db, None)
+    if effective is None:
+        return None
+    return _publication(db, effective, &quot;latest&quot;)
+
+
+def _publication(db: Database, effective: str, requested: str) -&gt; dict[str, object]:
+    rates = {row.currency: row.rate for row in db.rates.list_by_date(date=effective)}
+    return {&quot;date&quot;: effective, &quot;requested&quot;: requested, &quot;base&quot;: BASE_CURRENCY, &quot;rates&quot;: rates}
+</pre></article>
+</main>
+</body>
+</html>

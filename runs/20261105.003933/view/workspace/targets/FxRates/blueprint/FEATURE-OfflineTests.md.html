@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-OfflineTests.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-OfflineTests.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-OfflineTests.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 080e2b6c-9dd0-48de-be8f-b2028b9a3cef drydock_core_id: 080e2b6c-9dd0-48de-be8f-b2028b9a3cef</p>
+<hr>
+<h1>FEATURE: Offline Test Suite</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>The application&#x27;s own pytest suite runs through bin/test.sh offline and exits zero only when every test passes.</td></tr><tr><td>Depends On</td><td>FEATURE-CliHelp.md, FEATURE-FetchFailure.md, FEATURE-LoadUnreadable.md, FEATURE-LoadVisibility.md, FEATURE-Currencies.md, FEATURE-Stats.md, FEATURE-RequestValidation.md, FEATURE-RatesLatest.md, FEATURE-ConvertLatest.md, FEATURE-HistoryEmpty.md, FEATURE-HistoryUnknown.md</td></tr><tr><td>Consumes</td><td>bin/test.sh</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>bin/test.sh</code> is a POSIX-compatible script that runs the project&#x27;s pytest suite from the application root and exits zero only when every test passes. This feature confirms that the suite covers the product and that it needs no network.</p>
+<h2>Behavior</h2>
+<ul><li>The suite covers each command (<code>init</code>, <code>load</code>, <code>fetch</code>, <code>serve</code>), each load rule, each endpoint, the effective-date rule, rounding half to even, and each error status.</li><li>Tests use real isolated databases. Each test initializes its store through the application init command or <code>persistence.initialize_database</code> before use, owns its records, and isolates its writes.</li><li><code>fetch</code> is tested only with a stubbed <code>fetch.download_archive</code>.</li><li>An autouse fixture denies every non-loopback socket connection so the suite passes with network access denied.</li><li>Tests never delete or replace the configured working application database.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-RateStorage.md and DATABASE.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC offline-suite-passes ===<br>Intent: bin/test.sh run from the application root exits 0, which holds only when every test in the project&#x27;s own pytest suite passes.<br>Requires: executable=sh; scope=test<br>Requires: python-package=pytest; scope=test</p>
+<p>import subprocess import sys</p>
+<p>result = subprocess.run( [&quot;sh&quot;, &quot;bin/test.sh&quot;], capture_output=True, text=True, timeout=900, ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 0 === END AC offline-suite-passes ===</p>
+<p>=== AC offline-suite-denied-network ===<br>Intent: With network access removed from the process by a user and network namespace, bin/test.sh still exits 0, so the suite needs no network; the check applies when the unshare executable is present.<br>Requires: executable=sh; scope=test<br>Requires: executable=unshare; scope=test</p>
+<p>import shutil import subprocess import sys</p>
+<p>if shutil.which(&quot;unshare&quot;) is None: print(&quot;unshare not available; network-denied run not attempted&quot;) else: result = subprocess.run( [&quot;unshare&quot;, &quot;-rn&quot;, &quot;sh&quot;, &quot;bin/test.sh&quot;], capture_output=True, text=True, timeout=900, ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 0 === END AC offline-suite-denied-network ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>No test opens a network connection; <code>fetch</code> is exercised only through a stubbed download.</li><li>Tests never delete or replace the configured working application database.</li><li><code>bin/test.sh</code> exits non-zero when any test fails.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/app_server/dependencies.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/app_server/dependencies.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/app_server/dependencies.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Shared FastAPI dependencies.
+
+``get_database`` opens the store for a single request and closes it afterwards. Nothing read
+from the store is kept between requests, so a load made after one request is visible to the next.
+Routes receive the store through ``Depends(get_database)``; tests replace it with
+``app.dependency_overrides``.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+from fastapi import Depends
+from typing import Annotated
+
+from fxrates_app.config import database_dsn
+from persistence import Database, open_database
+
+__all__ = [&quot;DatabaseDep&quot;, &quot;get_database&quot;]
+
+
+def get_database() -&gt; Iterator[Database]:
+    database = open_database(database_dsn())
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+DatabaseDep = Annotated[Database, Depends(get_database)]
+&quot;&quot;&quot;Annotation for a route parameter that receives the per-request store.&quot;&quot;&quot;
+</pre></article>
+</main>
+</body>
+</html>

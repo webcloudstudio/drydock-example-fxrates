@@ -1,0 +1,59 @@
+Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+Drydock status
+
+  Target          /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/targets/FxRates
+  Name            drydock FxRates Uat Case
+  Description     Drydock uat - FxRates is the web-service kit and the first to exercise FastAPI. The source is an
+                  original brief for a currency rates service: a command line loads the European Central Bank euro…
+  Phase           Loop
+  State           30 closed/implemented
+  Build evidence  Build 7e6bfad7-1a1d-47b0-834e-4e99ded8db69: passing=b6b8944009f4f0d4736b6e48a8c328006c9024c6 applied=30 superseded=0 workspace=/mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates
+  Build evidence  Criteria: terminal=0; executions=112
+  Build evidence  Measurement: 215 criterion runs; unknown=0; coverage is a lower bound
+  Build evidence  Coverage dimensions: child_processes=partial, file_writes=partial, native=unavailable, python=observed, services=unknown, threads=observed
+  Build evidence  Core 04cde744-da51-4fca-9d68-0fbc72518e6e: active measured radius=1073; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 080e2b6c-9dd0-48de-be8f-b2028b9a3cef: active measured radius=3315; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 126d66de-1ea2-4fd8-9474-5c1bb5104568: active measured radius=718; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 167327e2-3317-4ec4-9e71-e5383b6b323b: active measured radius=509; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 27b45e3e-2a53-4124-8723-4c12c49f4127: active measured radius=611; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 2c667d6c-44e4-4efa-8238-a8936f89a6f8: active measured radius=878; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 2d0370be-6c59-4481-a3c1-d65842ec1fa2: active measured radius=712; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 2e325ade-510b-4db4-935c-46c4682e6e94: active measured radius=760; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 345fe6ee-298d-4c78-9c24-10907bd26263: active measured radius=316; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 37ea3347-1f09-4dfb-a48f-23646ee791f9: active measured radius=654; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 3b2b72a9-63f9-45c2-b487-aff71205c518: active measured radius=588; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 430ad8e0-88ca-404b-9610-869ab62101c9: active measured radius=308; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 5112ea93-1d6b-49cf-9e59-0379796f95b9: active measured radius=834; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 5bc3b555-4413-4ba2-b130-be2eec51d5c8: active measured radius=620; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 6576c657-f4de-4ed1-af19-73ecb9a398e3: active measured radius=895; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 66657a4a-c3bd-4ba9-88f7-a0778436a379: active measured radius=621; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 827bcfda-9072-4f97-8a9b-e28e2ba3b17c: active measured radius=605; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 8be08e10-7c4f-4868-a307-ed9c377e6246: active measured radius=16; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 8c7828b9-a358-4258-adac-1ab6f0f76e0e: active measured radius=333; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 9016fbe6-a38b-4cd1-b5e4-f061c1bb5f2b: active measured radius=273; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 913638ab-70f7-47d0-9148-e03b3e1c96ca: active measured radius=623; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 92129ff9-b18f-4537-901c-8f7ab2ed3548: active measured radius=686; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core 935df9d7-1d23-4584-871d-3b2142518bd2: active measured radius=603; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core aa8f89cd-8de6-43a6-baf8-29101529008d: active measured radius=458; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core ab35cb06-f46f-435b-92b7-18e616bdc025: active measured radius=595; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core b6d18a42-b40e-40de-9768-8786db583770: active measured radius=592; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core dcebf4f3-25ec-4d8c-a04b-68d4132de6cf: active measured radius=471; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core e48f907d-8c3f-4989-acba-8ff64680fac0: active measured radius=679; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core e805b1b4-91c6-4bd3-b39e-bd34a7bd179d: active measured radius=469; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Build evidence  Core f7765d3c-7d23-4975-9944-cba2da94fe6f: active measured radius=753; build=7e6bfad7-1a1d-47b0-834e-4e99ded8db69
+  Metadata        built · complete
+  Sources         5 imported · 30 authored blueprint files
+  Analysis        Ready · 28 stories · 0 questions · 0 blockers
+  Blueprint       ⚠  0 errors · 1 warnings
+    ⚠  Acceptance snippets: FEATURE-EurBase.md [eur-base-implicit-one]: expects 'Decimal(text) / Decimal(1)', a value
+       re-typed rather than derived from the input or read back from the system. This criterion is reported but
+       does not gate its story; bind the value to a name and use that name on both sides to make it binding
+  Plan            30 closed/implemented
+  Frontier        (none)
+  Workflow        5 steps
+                  Initialize         complete at 2026-11-05T00:39:35.414+00:00
+                  Import             complete at 2026-11-05T00:39:39.562+00:00
+                  Analyze            complete at 2026-11-05T00:41:30.137+00:00
+                  Plan               complete at 2026-11-05T00:54:36.374+00:00
+                  Build              complete at 2026-11-05T03:22:50.627+00:00
+  Next step       drydock refit FxRates BOTH <Scope> <Change>

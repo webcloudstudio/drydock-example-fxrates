@@ -1,0 +1,31 @@
+I'll start by inspecting the build directory and the current state of the project.The file list was cut off at 100 entries. I'll read the CLI code and check the rest of the tree.Before changing anything, I'll run the four help requests to see what actually happens today.Three of the four help paths are broken today: `init --help` and `fetch --help` exit 2 with a usage line, and `load --help` exits 1 after trying to open a file named `--help`. `serve --help` and top-level `--help` already work. Next I'll check which existing tests touch help or usage behaviour so I don't break them.Existing tests constrain the design. `test_help_flag_is_not_swallowed_by_a_registered_command` requires that `-h` reach the handler unchanged, so I can't intercept help centrally in dispatch. Each handler needs to answer help itself, before any argument, database, or network work. `serve` already does this through argparse, so I'll leave it alone.
+
+I'll add the help text and the early return to `init`, `load`, and `fetch`.Next I'll add a test module for the help behaviour. It checks the returned values and stdout, and confirms that the database and the download function are never touched.Now I'll run the new help tests, then the whole suite through the project's own gate, `sh bin/test.sh`.All 299 tests pass through `bin/test.sh` (exit 0), including the 24 new help tests. Next I'll check the real executable against the spec, with the store pointed at a missing directory.Help now works for every command. `bin/test.sh` passes with all 299 tests (exit 0), and the executable checks pass.
+
+Three of the five help requests were broken before this change. `init --help` and `fetch --help` exited 2 with a usage line, and `load --help` tried to open a file named `--help` and exited 1. The top-level `--help` and `serve --help` already worked.
+
+I added a help text constant for `init`, `load`, and `fetch`. Each handler returns it on stdout with exit 0 before any argument, database, or network work. `serve` keeps its argparse help, which already met the spec. I didn't intercept help centrally in dispatch, because an existing test requires `-h` to reach registered handlers unchanged.
+
+Verification:
+- `tests/test_cli_help.py` (new, 24 tests): top-level and per-command help, `-h` and `--help`, exit 0, stdout non-empty, stderr empty. It also checks that help creates no store or parent directory, leaves an unreadable store untouched, and never calls `download_archive`.
+- `sh bin/test.sh`: 299 passed, exit 0.
+- `./fxrates <cmd> --help` with `DATABASE_PATH` pointing into a missing directory: all five exit 0, print to stdout, and write nothing to stderr. No directory was created.
+
+Files changed:
+- `fxrates_app/commands.py`: help constants and a `_wants_help` early return in `init`, `load`, and `fetch`.
+- `tests/test_cli_help.py`: new.
+
+I did not run `sh sources/run.sh`, since this block's verification is `bin/test.sh` and the terminal story runs once at the end. I did not commit.
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- fxrates_app/commands.py
+- tests/test_cli_help.py
+
+SUMMARY:
+`init`, `load`, and `fetch` now print their help text to stdout and exit 0 for `-h` or `--help`, before any argument, database, or network handling. `serve` and top-level `--help` were already correct and are unchanged. Help text is per-handler constants, not generated from the registry's one-line descriptions. Verified by `sh bin/test.sh` (299 passed, exit 0) and by running each help request against the executable with a missing store path.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-CliHelp.md","severity":"Low","subject":"Help text source","decision":"Each of init, load and fetch returns its own help constant from its handler. I did not generate help centrally from the registry, because an existing test requires -h to reach registered handlers unchanged. serve keeps its argparse help. Acceptable, or should help be centralized on replan?"}]
+</blueprint-decisions>

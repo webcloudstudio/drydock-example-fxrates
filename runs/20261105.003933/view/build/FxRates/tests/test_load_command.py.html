@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_load_command.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_load_command.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_load_command.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;``fxrates load``: stored counts, exit codes, rejected files, and the shared load pipeline.
+
+Every test runs against its own store under ``tmp_path``; the store is created with ``init``
+and rates are read back through ``open_database``.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import csv
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from cli import registry
+from cli.errors import EXIT_OK, EXIT_OPERATIONAL, EXIT_REJECTED_FILE, EXIT_USAGE
+from cli.testing import cli_runner
+from ecb import RejectedFile
+from fxrates_app.config import database_dsn
+from fxrates_app.loading import load_csv_text
+from persistence import open_database
+
+ROOT = Path(__file__).resolve().parent.parent
+SUPPLIED_VALID = ROOT / &quot;sources&quot; / &quot;eurofxref-hist_2025-01.csv&quot;
+SUPPLIED_BAD = ROOT / &quot;sources&quot; / &quot;eurofxref-hist_bad.csv&quot;
+
+
+def _write_csv(path: Path, header: list[str], rows: list[list[str]]) -&gt; Path:
+    with path.open(&quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as handle:
+        writer = csv.writer(handle, lineterminator=&quot;\n&quot;)
+        writer.writerow(header)
+        for row in rows:
+            writer.writerow(row)
+    return path
+
+
+def _read_rates(dsn: str) -&gt; list[tuple[str, str, str]]:
+    db = open_database(dsn)
+    try:
+        return [(row.date, row.currency, row.rate) for row in db.rates.list_all()]
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def store(database_env: Callable[..., None], tmp_path: Path) -&gt; str:
+    &quot;&quot;&quot;An initialized, empty store private to this test; returns its DSN.&quot;&quot;&quot;
+    database_env(path=str(tmp_path / &quot;load.db&quot;))
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+    return database_dsn()
+
+
+# --- registration and usage ------------------------------------------------------------------
+
+
+def test_load_is_registered_as_a_command() -&gt; None:
+    assert registry.lookup(&quot;load&quot;) is not None
+
+
+def test_load_without_a_file_argument_is_a_usage_error(store: str) -&gt; None:
+    code, out, err = cli_runner(&quot;load&quot;)
+
+    assert code == EXIT_USAGE
+    assert out == &quot;&quot;
+    assert err != &quot;&quot;
+
+
+def test_load_with_two_file_arguments_is_a_usage_error_and_stores_nothing(
+    store: str, tmp_path: Path
+) -&gt; None:
+    first = _write_csv(tmp_path / &quot;a.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-01&quot;, &quot;1.5&quot;, &quot;&quot;]])
+    second = _write_csv(tmp_path / &quot;b.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-02&quot;, &quot;1.6&quot;, &quot;&quot;]])
+
+    code, out, _ = cli_runner(&quot;load&quot;, str(first), str(second))
+
+    assert code == EXIT_USAGE
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_missing_file_is_an_operational_error_and_stores_nothing(store: str, tmp_path: Path) -&gt; None:
+    code, out, err = cli_runner(&quot;load&quot;, str(tmp_path / &quot;absent.csv&quot;))
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert err != &quot;&quot;
+    assert _read_rates(store) == []
+
+
+# --- valid files -----------------------------------------------------------------------------
+
+
+def test_valid_file_reports_stored_counts_on_stdout(store: str, tmp_path: Path) -&gt; None:
+    path = _write_csv(
+        tmp_path / &quot;hist.csv&quot;,
+        [&quot;Date&quot;, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;&quot;],
+        [[&quot;2999-04-03&quot;, &quot;1.25&quot;, &quot;160.0&quot;, &quot;&quot;], [&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;N/A&quot;, &quot;&quot;]],
+    )
+
+    code, out, _ = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == EXIT_OK
+    assert out == &quot;dates,rates\n2,3\n&quot;
+
+
+def test_valid_file_stores_every_non_na_rate_as_published_text(store: str, tmp_path: Path) -&gt; None:
+    path = _write_csv(
+        tmp_path / &quot;hist.csv&quot;,
+        [&quot;Date&quot;, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;&quot;],
+        [[&quot;2999-04-03&quot;, &quot;1.25&quot;, &quot;160.0&quot;, &quot;&quot;], [&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;N/A&quot;, &quot;&quot;]],
+    )
+
+    cli_runner(&quot;load&quot;, str(path))
+
+    assert _read_rates(store) == [
+        (&quot;2999-04-02&quot;, &quot;ZZA&quot;, &quot;1.5&quot;),
+        (&quot;2999-04-03&quot;, &quot;ZZA&quot;, &quot;1.25&quot;),
+        (&quot;2999-04-03&quot;, &quot;ZZB&quot;, &quot;160.0&quot;),
+    ]
+
+
+def test_na_values_are_not_stored(store: str, tmp_path: Path) -&gt; None:
+    path = _write_csv(tmp_path / &quot;hist.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-04&quot;, &quot;N/A&quot;, &quot;&quot;]])
+
+    assert cli_runner(&quot;load&quot;, str(path))[0] == EXIT_OK
+
+    assert _read_rates(store) == []
+
+
+def test_header_only_file_reports_zero_counts_and_exits_zero(store: str, tmp_path: Path) -&gt; None:
+    path = _write_csv(tmp_path / &quot;hist.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [])
+
+    code, out, _ = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == EXIT_OK
+    assert out == &quot;dates,rates\n0,0\n&quot;
+
+
+def test_loading_the_same_file_twice_reports_the_same_output_and_keeps_rows(
+    store: str, tmp_path: Path
+) -&gt; None:
+    path = _write_csv(tmp_path / &quot;hist.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;&quot;], [[&quot;2999-04-05&quot;, &quot;3.5&quot;, &quot;4.25&quot;, &quot;&quot;]])
+
+    first = cli_runner(&quot;load&quot;, str(path))
+    rows_after_first = _read_rates(store)
+    second = cli_runner(&quot;load&quot;, str(path))
+
+    assert first == (EXIT_OK, &quot;dates,rates\n1,2\n&quot;, &quot;&quot;)
+    assert second == first
+    assert _read_rates(store) == rows_after_first == [
+        (&quot;2999-04-05&quot;, &quot;ZZA&quot;, &quot;3.5&quot;),
+        (&quot;2999-04-05&quot;, &quot;ZZB&quot;, &quot;4.25&quot;),
+    ]
+
+
+def test_reloading_a_changed_value_replaces_the_stored_rate(store: str, tmp_path: Path) -&gt; None:
+    original = _write_csv(tmp_path / &quot;one.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-06&quot;, &quot;2.5&quot;, &quot;&quot;]])
+    corrected = _write_csv(tmp_path / &quot;two.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-06&quot;, &quot;2.6&quot;, &quot;&quot;]])
+    cli_runner(&quot;load&quot;, str(original))
+
+    assert cli_runner(&quot;load&quot;, str(corrected))[0] == EXIT_OK
+
+    assert _read_rates(store) == [(&quot;2999-04-06&quot;, &quot;ZZA&quot;, &quot;2.6&quot;)]
+
+
+def test_supplied_january_file_reports_its_counts_and_stores_them(store: str) -&gt; None:
+    code, out, _ = cli_runner(&quot;load&quot;, str(SUPPLIED_VALID))
+
+    assert code == EXIT_OK
+    assert out == &quot;dates,rates\n22,176\n&quot;
+    assert len(_read_rates(store)) == 176
+
+
+# --- rejected files --------------------------------------------------------------------------
+
+
+def test_rejected_file_exits_three_with_empty_stdout_and_one_stderr_line(
+    store: str, tmp_path: Path
+) -&gt; None:
+    path = _write_csv(tmp_path / &quot;bad.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-07&quot;, &quot;1.0x&quot;, &quot;&quot;]])
+
+    code, out, err = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == EXIT_REJECTED_FILE == 3
+    assert out == &quot;&quot;
+    assert len(err.splitlines()) == 1
+
+
+def test_rejected_file_stores_nothing_even_when_its_first_row_is_valid(store: str, tmp_path: Path) -&gt; None:
+    path = _write_csv(
+        tmp_path / &quot;bad.csv&quot;,
+        [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;],
+        [[&quot;2999-04-12&quot;, &quot;1.5&quot;, &quot;&quot;], [&quot;2999-04-11&quot;, &quot;1.0x&quot;, &quot;&quot;]],
+    )
+
+    assert cli_runner(&quot;load&quot;, str(path))[0] == EXIT_REJECTED_FILE
+
+    assert _read_rates(store) == []
+
+
+def test_repeated_date_is_rejected_with_exit_three_and_stores_nothing(store: str, tmp_path: Path) -&gt; None:
+    path = _write_csv(
+        tmp_path / &quot;dup.csv&quot;,
+        [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;],
+        [[&quot;2999-04-15&quot;, &quot;1.5&quot;, &quot;&quot;], [&quot;2999-04-15&quot;, &quot;1.6&quot;, &quot;&quot;]],
+    )
+
+    code, out, _ = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == EXIT_REJECTED_FILE
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_supplied_bad_file_is_rejected_and_stores_nothing(store: str) -&gt; None:
+    code, out, _ = cli_runner(&quot;load&quot;, str(SUPPLIED_BAD))
+
+    assert code == EXIT_REJECTED_FILE
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_non_utf8_file_is_an_operational_failure_with_exit_one(store: str, tmp_path: Path) -&gt; None:
+    path = tmp_path / &quot;latin.csv&quot;
+    path.write_bytes(&quot;Date,ZZA,\n2999-04-16,\xff,\n&quot;.encode(&quot;latin-1&quot;))
+
+    code, out, err = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert len(err.splitlines()) == 1
+    assert _read_rates(store) == []
+
+
+def test_undecodable_bytes_exit_one_not_three(store: str, tmp_path: Path) -&gt; None:
+    path = tmp_path / &quot;binary.csv&quot;
+    path.write_bytes(b&quot;\xff\xfe\x00\xff&quot;)
+
+    code, out, _ = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_missing_file_reports_one_stderr_line_and_exits_one(store: str, tmp_path: Path) -&gt; None:
+    code, out, err = cli_runner(&quot;load&quot;, str(tmp_path / &quot;absent.csv&quot;))
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert len(err.splitlines()) == 1
+
+
+def test_directory_path_is_an_operational_failure_with_exit_one(store: str, tmp_path: Path) -&gt; None:
+    code, out, err = cli_runner(&quot;load&quot;, str(tmp_path))
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert len(err.splitlines()) == 1
+    assert _read_rates(store) == []
+
+
+def test_rejected_file_does_not_create_the_store(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    target = tmp_path / &quot;never-created.db&quot;
+    database_env(path=str(target))
+    path = _write_csv(tmp_path / &quot;bad.csv&quot;, [&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-17&quot;, &quot;0&quot;, &quot;&quot;]])
+
+    assert cli_runner(&quot;load&quot;, str(path))[0] == EXIT_REJECTED_FILE
+
+    assert not target.exists()
+
+
+# --- shared pipeline -------------------------------------------------------------------------
+
+
+def test_load_csv_text_stores_a_valid_text_and_returns_counts(store: str) -&gt; None:
+    text = &quot;Date,ZZA,ZZB,\n2999-04-18,1.1,N/A,\n2999-04-17,2.2,3.3,\n&quot;
+
+    assert load_csv_text(text) == (2, 3)
+
+    assert _read_rates(store) == [
+        (&quot;2999-04-17&quot;, &quot;ZZA&quot;, &quot;2.2&quot;),
+        (&quot;2999-04-17&quot;, &quot;ZZB&quot;, &quot;3.3&quot;),
+        (&quot;2999-04-18&quot;, &quot;ZZA&quot;, &quot;1.1&quot;),
+    ]
+
+
+def test_load_csv_text_returns_zero_counts_for_header_only_text(store: str) -&gt; None:
+    assert load_csv_text(&quot;Date,ZZA,\n&quot;) == (0, 0)
+
+
+def test_load_csv_text_raises_for_a_rejected_text_and_stores_nothing(store: str) -&gt; None:
+    with pytest.raises(RejectedFile):
+        load_csv_text(&quot;Date,ZZA,\n2999-04-19,1.1,\n2999-04-19,1.2,\n&quot;)
+
+    assert _read_rates(store) == []
+
+
+def test_load_csv_text_accepts_crlf_line_endings(store: str) -&gt; None:
+    assert load_csv_text(&quot;Date,ZZA,\r\n2999-04-20,1.7,\r\n&quot;) == (1, 1)
+
+    assert _read_rates(store) == [(&quot;2999-04-20&quot;, &quot;ZZA&quot;, &quot;1.7&quot;)]
+
+</pre></article>
+</main>
+</body>
+</html>

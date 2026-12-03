@@ -1,0 +1,22 @@
+Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+2026-11-04 22:30:37 EST  Calling CLAUDE/haiku (score release)...
+[output] json wrapper discarded: 'earlier-turn text'
+[output] json wrapper discarded: 'JSON code fence'
+  Completed CLAUDE/claude-haiku-5-5 (score release)  rc=0
+
+FxRates: PASSED — 10 of 10
+
+  st-001  MET       ["sh", "sources/run.sh"] exited 0; governed_gate full: PASS, return_code 0, 'FxRates: 35 passed, 0 failed (of 35)'; sources/run.sh:1-20 is the grader whose exit status is the acceptance verdict
+  st-002  MET       observation st-009: bin/test.sh exited 0, '304 passed, 1 skipped in 12.96s'; bin/test.sh:24-33 runs `python -m pytest -q` in .venv and exits with its status; bin/test.sh is POSIX sh (#!/bin/sh, set -eu, no bashisms)
+  st-003  MET       grader judgement
+  st-004  MET       governed_gate PASS H1: GET /health; governed_gate PASS S-start: serve --port answered /health (run.sh start_server)
+  st-005  MET       governed_gate PASS H5: /rates/2025-01-18 returned date 2025-01-17; governed_gate PASS H6: /rates/2024-12-31 returned 404; governed_gate PASS H16: /convert with date 2024-12-01 returned 404; fxrates_app/effective.py resolves the effective date
+  st-006  MET       governed_gate PASS H9-H12: exact rate/result strings matched, e.g. 40482.94 for EUR->JPY 250.25; governed_gate PASS H17, H18, H20: history min/max/mean matched; fxrates_app/convert.py:31-34 quantize with ROUND_HALF_EVEN to 6 and 2 decimals; fxrates_app/summary.py:77 mean quantized with ROUND_HALF_EVEN
+  st-007  MET       governed_gate PASS H7: /rates/2025-13-01 returned 422; governed_gate PASS H14: missing amount returned 422; governed_gate PASS H15: amount=abc returned 422; governed_gate PASS H21: malformed start date returned 422; governed_gate PASS H13 and H19: unknown currencies XXX and HRK returned 404
+  st-008  MET       grader judgement
+  st-009  MET       ["unshare", "-rn", "sh", "bin/test.sh"] exited 0; observation st-009: `unshare -rn sh bin/test.sh` exited 0, '304 passed, 1 skipped'
+  st-010  MET       grader judgement
+
+Scorecard: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/targets/FxRates/SCORECARD.md
+Evidence: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/targets/FxRates/evidence/score-release.json
+Target - committed project workspace git store

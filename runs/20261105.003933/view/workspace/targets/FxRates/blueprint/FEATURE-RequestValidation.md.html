@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-RequestValidation.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-RequestValidation.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-RequestValidation.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 92129ff9-b18f-4537-901c-8f7ab2ed3548 drydock_core_id: 92129ff9-b18f-4537-901c-8f7ab2ed3548</p>
+<hr>
+<h1>FEATURE: Request Validation</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Verify that the rates, convert and history routes refuse malformed requests with 422 and unknown currencies with 404.</td></tr><tr><td>Depends On</td><td>FEATURE-RatesByDate.md, FEATURE-Convert.md, FEATURE-History.md</td></tr><tr><td>Consumes</td><td>GET /rates/{date}, GET /convert, GET /history/{code}, app_server.validation</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>This integration story proves that every route uses the shared validators in <code>app_server.validation</code> and that validation and not-found conditions are kept distinct across the API.</p>
+<h2>Rules</h2>
+<ul><li>A malformed date, or a well-formed date that is not a real calendar day, in a path or query gives 422.</li><li>A malformed or missing <code>amount</code> on <code>/convert</code> gives 422.</li><li>A missing required query parameter (<code>from</code>, <code>to</code>, <code>amount</code>) gives 422.</li><li>An unknown currency gives 404, never 422.</li><li>A request for a date before the first publication gives 404.</li><li>No status code from the earlier stories is weakened.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-History.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC validation-malformed-dates ===<br>Intent: Path and query dates that are malformed or not real calendar days give 422 on all three routes.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() for bad in (&quot;2025-13-01&quot;, &quot;2025-02-30&quot;, &quot;not-a-date&quot;, &quot;2025-1-5&quot;): assert client.get(f&quot;/rates/{bad}&quot;).status_code == 422 assert client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: bad}).status_code == 422 assert client.get(&quot;/history/USD&quot;, params={&quot;start&quot;: bad}).status_code == 422 assert client.get(&quot;/history/USD&quot;, params={&quot;end&quot;: bad}).status_code == 422 === END AC validation-malformed-dates ===</p>
+<p>=== AC validation-convert-parameters ===<br>Intent: A malformed amount and each missing required query parameter give 422.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() full = {&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;1&quot;} for bad_amount in (&quot;abc&quot;, &quot;-1&quot;, &quot;1.&quot;, &quot;.5&quot;, &quot;1e3&quot;, &quot;&quot;): params = dict(full, amount=bad_amount) assert client.get(&quot;/convert&quot;, params=params).status_code == 422 for missing in (&quot;from&quot;, &quot;to&quot;, &quot;amount&quot;): params = {k: v for k, v in full.items() if k != missing} assert client.get(&quot;/convert&quot;, params=params).status_code == 422 === END AC validation-convert-parameters ===</p>
+<p>=== AC validation-unknown-currency-is-404 ===<br>Intent: An unknown currency gives 404 and not 422 on /convert and /history; a seeded publication on the requested date ensures the 404 comes from the missing currency and not from a missing date.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>known = &quot;ZZW&quot; unknown = &quot;ZZX&quot; published = &quot;2999-02-01&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=published, currency=known, rate=&quot;2.5&quot;)</p>
+<p>client = web_client() ok = client.get(&quot;/convert&quot;, params={&quot;from&quot;: known, &quot;to&quot;: &quot;EUR&quot;, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: published}) assert ok.status_code == 200 to_unknown = client.get(&quot;/convert&quot;, params={&quot;from&quot;: known, &quot;to&quot;: unknown, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: published}) assert to_unknown.status_code == 404 from_unknown = client.get(&quot;/convert&quot;, params={&quot;from&quot;: unknown, &quot;to&quot;: known, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: published}) assert from_unknown.status_code == 404 assert client.get(f&quot;/history/{unknown}&quot;).status_code == 404 === END AC validation-unknown-currency-is-404 ===</p>
+<p>=== AC validation-date-before-first-publication ===<br>Intent: A request for a date earlier than every stored publication gives 404 and not 422, on /rates and /convert.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() early = &quot;0001-01-01&quot; assert client.get(f&quot;/rates/{early}&quot;).status_code == 404 assert client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;EUR&quot;, &quot;to&quot;: &quot;USD&quot;, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: early}).status_code == 404 === END AC validation-date-before-first-publication ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>FastAPI&#x27;s request validation produces 422; do not hand-roll a different status for malformed input.</li><li>Do not change a 404 into a 422 or the reverse to make a check pass.</li></ul></article>
+</main>
+</body>
+</html>

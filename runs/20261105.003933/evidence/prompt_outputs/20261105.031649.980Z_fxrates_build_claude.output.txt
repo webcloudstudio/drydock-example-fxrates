@@ -1,0 +1,12 @@
+Application code is already in place from earlier blocks. The step is verification: run the unfiltered grader and see where it stands.The supplied grader passes against the completed application: all 35 checks passed and it exited 0. This was a verification-only step, so I made no changes.
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- (none)
+
+SUMMARY:
+Ran the unfiltered `sh sources/run.sh` from the application root once, as the terminal gate specifies. Its full output was printed above. Result: `FxRates: 35 passed, 0 failed (of 35)`, exit status 0. The grader was not modified, filtered, or substituted, and no application code was touched. The `.drydock-tests/` directory was already untracked before this step and I left it alone.
+
+BLOCKERS:
+- None

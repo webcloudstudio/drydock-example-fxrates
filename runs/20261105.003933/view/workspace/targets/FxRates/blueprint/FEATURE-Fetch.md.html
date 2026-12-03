@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-Fetch.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-Fetch.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-Fetch.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 126d66de-1ea2-4fd8-9474-5c1bb5104568 drydock_core_id: 126d66de-1ea2-4fd8-9474-5c1bb5104568</p>
+<hr>
+<h1>FEATURE: Fetch</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Implement <code>fxrates fetch</code> to download the ECB history archive, extract the CSV, and load it as <code>load</code> does.</td></tr><tr><td>Depends On</td><td>FEATURE-LoadCommand.md</td></tr><tr><td>Provides</td><td>fxrates fetch, fetch.download_archive</td></tr><tr><td>Consumes</td><td>fxrates load</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>fxrates_app/fetch.py</code> defines <code>download_archive() -&gt; bytes</code>, the only code that touches the network. It fetches <code>https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip</code> with standard-library <code>urllib</code> and a finite 60 second timeout. The <code>fetch</code> command calls it through the module attribute (<code>fetch.download_archive()</code>), so tests can replace it. It then reads <code>eurofxref-hist.csv</code> from the archive in memory with <code>zipfile</code>, decodes it, and passes the text to the shared pipeline <code>fxrates_app.loading.load_csv_text</code>. Stdout and exit statuses match <code>load</code>: <code>dates,rates</code> then <code>&lt;dates&gt;,&lt;rates&gt;</code> and exit 0; a rejected CSV exits 3. The command takes no arguments, so extra arguments are a usage error (exit 2).</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC fetch-success-stubbed ===<br>Intent: With the download replaced by a stub returning an in-memory zip, fetch loads the CSV, prints the counts derived from the fixture, and stores the rates as published text. No network is used.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io import zipfile from unittest import mock from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>rows = { &quot;2999-07-02&quot;: [&quot;2.5&quot;, &quot;N/A&quot;], &quot;2999-07-01&quot;: [&quot;1.10&quot;, &quot;7.0&quot;], } currencies = [&quot;ZZF&quot;, &quot;ZZG&quot;]</p>
+<p>buf = io.StringIO() w = csv.writer(buf, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;] + currencies + [&quot;&quot;]) for dt, vals in rows.items(): w.writerow([dt] + vals + [&quot;&quot;]) zbuf = io.BytesIO() with zipfile.ZipFile(zbuf, &quot;w&quot;) as z: z.writestr(&quot;eurofxref-hist.csv&quot;, buf.getvalue()) payload = zbuf.getvalue()</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=payload): code, out, err = cli_runner(&quot;fetch&quot;) assert code == 0</p>
+<p>stored = { dt: {c: v for c, v in zip(currencies, vals) if v != &quot;N/A&quot;} for dt, vals in rows.items() } n_dates = len([dt for dt, m in stored.items() if m]) n_rates = sum(len(m) for m in stored.values()) lines = out.splitlines() assert lines[0] == &quot;dates,rates&quot; assert lines[1] == f&quot;{n_dates},{n_rates}&quot;</p>
+<p>with db_session() as db: for dt, expected in stored.items(): got = {r.currency: r.rate for r in db.rates.list_by_date(date=dt)} assert got == expected === END AC fetch-success-stubbed ===</p>
+<p>=== AC fetch-calls-download-once ===<br>Intent: Fetch calls the replaceable download function exactly once and performs no other download.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io import zipfile from unittest import mock from cli.testing import cli_runner</p>
+<p>buf = io.StringIO() w = csv.writer(buf, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;, &quot;ZZF&quot;, &quot;&quot;]) zbuf = io.BytesIO() with zipfile.ZipFile(zbuf, &quot;w&quot;) as z: z.writestr(&quot;eurofxref-hist.csv&quot;, buf.getvalue())</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=zbuf.getvalue()) as stub: code, out, err = cli_runner(&quot;fetch&quot;) assert code == 0 assert stub.call_count == 1 lines = out.splitlines() assert lines[0] == &quot;dates,rates&quot; assert lines[1] == f&quot;{0},{0}&quot; === END AC fetch-calls-download-once ===</p>
+<p>=== AC fetch-usage-error ===<br>Intent: Fetch takes no arguments, so an extra argument is a usage error that exits 2 with nothing on stdout, without calling the download.<br>Requires: executable=python3; scope=test</p>
+<p>from unittest import mock from cli.testing import cli_runner</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;) as stub: code, out, err = cli_runner(&quot;fetch&quot;, &quot;unexpected&quot;) assert code == 2 assert out == &quot;&quot; assert stub.call_count == 0 === END AC fetch-usage-error ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>No test or acceptance criterion opens a network connection; the download is always stubbed.</li><li><code>download_archive</code> is the only code that touches the network.</li><li>Fetch loads through the same validation pipeline as <code>load</code>.</li></ul></article>
+</main>
+</body>
+</html>

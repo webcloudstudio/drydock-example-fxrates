@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/commands.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/commands.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/commands.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Application command handlers and their registration with the CLI registry.
+
+Each handler takes the arguments that follow the command name and returns an exit code.
+Diagnostics go to standard error; a successful ``init`` prints nothing.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import argparse
+import sqlite3
+import sys
+
+from cli import registry
+from cli.errors import EXIT_OK, EXIT_REJECTED_FILE, EXIT_USAGE, OperationalError
+from ecb import RejectedFile
+from fxrates_app import fetch as ecb_fetch
+from fxrates_app import serve as ecb_serve
+from fxrates_app.config import database_dsn
+from fxrates_app.loading import load_csv_text
+from persistence import PersistenceError, initialize_database
+
+__all__ = [&quot;fetch&quot;, &quot;init&quot;, &quot;load&quot;, &quot;register_commands&quot;, &quot;serve&quot;]
+
+INIT_USAGE = &quot;usage: fxrates init&quot;
+LOAD_USAGE = &quot;usage: fxrates load &lt;csv&gt;&quot;
+FETCH_USAGE = &quot;usage: fxrates fetch&quot;
+
+HELP_FLAGS = (&quot;-h&quot;, &quot;--help&quot;)
+
+INIT_HELP = &quot;&quot;&quot;usage: fxrates init
+
+Create the missing tables and indexes in the selected store, then exit 0.
+The store is DATABASE_URL, else DATABASE_PATH, else data/app.db. Existing data is kept.
+Prints nothing on success.
+
+options:
+  -h, --help  show this help message and exit
+&quot;&quot;&quot;
+
+LOAD_HELP = &quot;&quot;&quot;usage: fxrates load &lt;csv&gt;
+
+Validate one ECB history CSV file and store its rates in the selected store.
+Prints &quot;dates,rates&quot; and the stored counts on success. A rejected file exits 3 and stores
+nothing. A file that cannot be read exits 1 and stores nothing.
+
+positional arguments:
+  csv         path to an ECB eurofxref history CSV file
+
+options:
+  -h, --help  show this help message and exit
+&quot;&quot;&quot;
+
+FETCH_HELP = &quot;&quot;&quot;usage: fxrates fetch
+
+Download the ECB euro reference rate history archive, then validate and store its CSV
+exactly as &#x27;fxrates load&#x27; does. Takes no arguments. A network or archive failure exits 1;
+a rejected CSV exits 3. Nothing is stored unless the whole file validates.
+
+options:
+  -h, --help  show this help message and exit
+&quot;&quot;&quot;
+
+
+def _wants_help(args: list[str]) -&gt; bool:
+    return bool(args) and args[0] in HELP_FLAGS
+
+
+def _print_help(text: str) -&gt; int:
+    sys.stdout.write(text)
+    return EXIT_OK
+
+
+def init(args: list[str]) -&gt; int:
+    &quot;&quot;&quot;Create missing tables and indexes in the selected store, preserving existing data.&quot;&quot;&quot;
+    if _wants_help(args):
+        return _print_help(INIT_HELP)
+    if args:
+        print(INIT_USAGE, file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        database = initialize_database(database_dsn())
+    except (PersistenceError, OSError, sqlite3.Error) as exc:
+        raise OperationalError(f&quot;init failed: {exc}&quot;) from exc
+    database.close()
+    return EXIT_OK
+
+
+def load(args: list[str]) -&gt; int:
+    &quot;&quot;&quot;Validate and store one ECB history file; print ``dates,rates`` with the stored counts.
+
+    A rejected file exits 3 with one stderr line, nothing on stdout, and nothing stored.
+    A file that cannot be read (missing, a directory, or not UTF-8) is an operational failure:
+    exit 1 with one stderr line, nothing on stdout, and nothing stored.
+    &quot;&quot;&quot;
+    if _wants_help(args):
+        return _print_help(LOAD_HELP)
+    if len(args) != 1:
+        print(LOAD_USAGE, file=sys.stderr)
+        return EXIT_USAGE
+    path = args[0]
+    try:
+        with open(path, encoding=&quot;utf-8&quot;, newline=&quot;&quot;) as handle:
+            text = handle.read()
+    except UnicodeDecodeError as exc:
+        raise OperationalError(f&quot;cannot read {path}: file is not UTF-8 text ({exc.reason})&quot;) from exc
+    except OSError as exc:
+        raise OperationalError(f&quot;cannot read {path}: {exc}&quot;) from exc
+    try:
+        dates, rates = load_csv_text(text)
+    except RejectedFile as exc:
+        print(f&quot;fxrates: load: rejected {path}: {exc}&quot;, file=sys.stderr)
+        return EXIT_REJECTED_FILE
+    except (PersistenceError, OSError, sqlite3.Error) as exc:
+        raise OperationalError(f&quot;load failed: {exc}&quot;) from exc
+    print(&quot;dates,rates&quot;)
+    print(f&quot;{dates},{rates}&quot;)
+    return EXIT_OK
+
+
+def fetch(args: list[str]) -&gt; int:
+    &quot;&quot;&quot;Download the ECB history archive, then load its CSV exactly as ``load`` does.
+
+    Takes no arguments; an extra argument is a usage error and nothing is downloaded. A network
+    or archive failure is an operational failure (exit 1). A rejected CSV exits 3. Nothing is
+    stored unless the whole file validates.
+    &quot;&quot;&quot;
+    if _wants_help(args):
+        return _print_help(FETCH_HELP)
+    if args:
+        print(FETCH_USAGE, file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        archive = ecb_fetch.download_archive()
+    except Exception as exc:  # any failure to obtain the archive is an operational failure
+        raise OperationalError(f&quot;fetch failed: cannot download {ecb_fetch.ARCHIVE_URL}: {exc}&quot;) from exc
+    try:
+        text = ecb_fetch.extract_csv_text(archive)
+    except ecb_fetch.ArchiveError as exc:
+        raise OperationalError(f&quot;fetch failed: {exc}&quot;) from exc
+    except Exception as exc:  # zipfile can raise other errors for a damaged or unsupported archive
+        raise OperationalError(f&quot;fetch failed: downloaded archive is unusable: {exc}&quot;) from exc
+    try:
+        dates, rates = load_csv_text(text)
+    except RejectedFile as exc:
+        print(f&quot;fxrates: fetch: rejected {ecb_fetch.ARCHIVE_MEMBER}: {exc}&quot;, file=sys.stderr)
+        return EXIT_REJECTED_FILE
+    except (PersistenceError, OSError, sqlite3.Error) as exc:
+        raise OperationalError(f&quot;fetch failed: {exc}&quot;) from exc
+    print(&quot;dates,rates&quot;)
+    print(f&quot;{dates},{rates}&quot;)
+    return EXIT_OK
+
+
+def serve(args: list[str]) -&gt; int:
+    &quot;&quot;&quot;Run the JSON API on 127.0.0.1 in the foreground until SIGTERM; exit 0 on a clean stop.
+
+    ``--port`` defaults to 8000 and must be an integer in 0-65535; anything else is a usage error
+    (exit 2). The selected store must already exist with a ``rates`` table; otherwise the command
+    exits 1 before binding, creating nothing.
+    &quot;&quot;&quot;
+    parser = argparse.ArgumentParser(prog=&quot;fxrates serve&quot;, add_help=True)
+    parser.add_argument(&quot;--port&quot;, type=int, default=ecb_serve.DEFAULT_PORT)
+    namespace = parser.parse_args(args)
+    if not 0 &lt;= namespace.port &lt;= 65535:
+        parser.error(f&quot;--port must be between 0 and 65535, not {namespace.port}&quot;)
+    try:
+        ecb_serve.check_store(database_dsn())
+    except ecb_serve.StoreNotReady as exc:
+        raise OperationalError(f&quot;serve failed: {exc}&quot;) from exc
+    try:
+        ecb_serve.run(namespace.port)
+    except OSError as exc:
+        raise OperationalError(f&quot;serve failed: cannot listen on 127.0.0.1:{namespace.port}: {exc}&quot;) from exc
+    return EXIT_OK
+
+
+def register_commands() -&gt; None:
+    &quot;&quot;&quot;Register every application command with the CLI. Registering twice is harmless.&quot;&quot;&quot;
+    registry.register(&quot;init&quot;, init, &quot;Create missing tables and indexes; keep existing data&quot;)
+    registry.register(&quot;load&quot;, load, &quot;Validate and store an ECB history CSV file&quot;)
+    registry.register(&quot;fetch&quot;, fetch, &quot;Download the ECB history archive and load it&quot;)
+    registry.register(&quot;serve&quot;, serve, &quot;Serve the JSON API on 127.0.0.1 in the foreground&quot;)
+</pre></article>
+</main>
+</body>
+</html>

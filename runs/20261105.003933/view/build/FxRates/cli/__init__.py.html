@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/cli/__init__.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/cli/__init__.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/cli/__init__.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;fxrates command line. ``main`` parses, dispatches, and returns an exit code; it never exits.
+
+Exit codes: 0 success, 1 operational failure, 2 usage error, 3 rejected file.
+Diagnostics go to standard error only.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import sys
+
+from cli import commands
+from cli.errors import EXIT_OPERATIONAL, EXIT_USAGE, OperationalError, UsageError
+from cli import parser
+
+__all__ = [&quot;main&quot;]
+
+# Application commands are registered when the CLI is imported, so ``main`` and the
+# ``cli_runner`` helper both see them. Importing this module twice is harmless.
+from fxrates_app.commands import register_commands  # noqa: E402
+
+register_commands()
+
+
+def main(argv: list[str] | None = None) -&gt; int:
+    args = sys.argv[1:] if argv is None else list(argv)
+    try:
+        namespace = parser.parse(args)
+        return commands.dispatch(namespace)
+    except UsageError as exc:
+        # The parser has already written the usage line to stderr; add the reason.
+        print(f&quot;fxrates: error: {exc}&quot;, file=sys.stderr)
+        return EXIT_USAGE
+    except SystemExit as exc:
+        # argparse exits for --help (status 0). Return its status instead of exiting.
+        return exc.code if isinstance(exc.code, int) else EXIT_USAGE
+    except OperationalError as exc:
+        print(f&quot;error: {exc}&quot;, file=sys.stderr)
+        return EXIT_OPERATIONAL
+</pre></article>
+</main>
+</body>
+</html>

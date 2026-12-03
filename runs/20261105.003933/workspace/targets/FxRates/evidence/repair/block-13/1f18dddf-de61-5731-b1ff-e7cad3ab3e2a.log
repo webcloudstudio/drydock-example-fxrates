@@ -1,0 +1,7 @@
+
+
+--- stderr ---
+Traceback (most recent call last):
+  File "1f18dddf-de61-5731-b1ff-e7cad3ab3e2a.py", line 1, in <module>
+    import fetch
+ModuleNotFoundError: No module named 'fetch'

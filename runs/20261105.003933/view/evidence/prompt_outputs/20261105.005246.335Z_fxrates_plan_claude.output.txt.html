@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.005246.335Z_fxrates_plan_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.005246.335Z_fxrates_plan_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.005246.335Z_fxrates_plan_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>=== BEGIN ARTIFACT FEATURE-WebServer.md ===
+# FEATURE: Web Server
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | FastAPI application factory, per-request store access, and shared request validators. |
+| Depends On | DATABASE.md |
+| Provides | app_server.create_app, app_server.validation |
+| Consumes | persistence.open_database, fxrates_app.config.database_dsn |
+
+## Questions
+
+- None.
+
+## Purpose
+
+Stand up the FastAPI application that later stories add endpoints to, and the shared validators that
+produce status 422 for malformed requests. This story adds no endpoint.
+
+## Interface
+
+- `app_server/main.py`: `create_app() -&gt; FastAPI` and a module-level `app = create_app()`, served as
+  `uvicorn app_server.main:app`. Each call to `create_app()` returns a new application.
+- `app_server/testing.py`: `web_client() -&gt; TestClient`, which returns
+  `fastapi.testclient.TestClient(create_app())`.
+- Store access: each request opens the store through `open_database(database_dsn())` and closes it
+  afterwards. Nothing read from the store is cached between requests.
+- `app_server/validation.py` exports three annotated types for route parameters. Each works as a path
+  or query parameter, because it carries only a validator and no `Path` or `Query` marker. A failed
+  validator produces status 422 through FastAPI request validation.
+  - `IsoDate`: a string matching `YYYY-MM-DD` that is a real calendar date. `2025-02-30` and
+    `2025-13-01` are refused.
+  - `Amount`: a string matching `[0-9]+(\.[0-9]+)?`, kept as given.
+  - `OptionalIsoDate`: like `IsoDate`, or `None`. Use it as `start: OptionalIsoDate = None`.
+
+## Database Interface
+
+- None — persistence is owned by DATABASE.md.
+
+## Programmatic Acceptance
+
+=== AC app-factory ===
+Intent: create_app returns a fresh FastAPI application on each call, the module-level app is a FastAPI instance, and web_client returns a TestClient. No endpoint is invoked, because endpoints belong to later stories.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app_server.main import app, create_app
+from app_server.testing import web_client
+
+first = create_app()
+second = create_app()
+assert isinstance(first, FastAPI)
+assert isinstance(second, FastAPI)
+assert first is not second
+assert isinstance(app, FastAPI)
+
+client = web_client()
+assert isinstance(client, TestClient)
+=== END AC app-factory ===
+
+=== AC validation-date ===
+Intent: IsoDate accepts real calendar dates, including a leap day, and refuses impossible or malformed dates with 422, as a path parameter. Fixtures are bound once and used on both sides.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app_server.validation import IsoDate
+
+probe = FastAPI()
+
+@probe.get(&quot;/d/{d}&quot;)
+def d_route(d: IsoDate):
+    return {&quot;d&quot;: d}
+
+assert d_route(&quot;2025-01-17&quot;) == {&quot;d&quot;: &quot;2025-01-17&quot;}
+
+client = TestClient(probe)
+
+for good in [&quot;2025-01-17&quot;, &quot;2024-02-29&quot;]:
+    response = client.get(f&quot;/d/{good}&quot;)
+    assert response.status_code == 200
+    assert response.json()[&quot;d&quot;] == good
+
+for bad in [&quot;2025-02-30&quot;, &quot;2025-13-01&quot;, &quot;2025-02-29&quot;, &quot;2025-1-02&quot;, &quot;20250102&quot;, &quot;abc&quot;]:
+    response = client.get(f&quot;/d/{bad}&quot;)
+    assert response.status_code == 422, bad
+=== END AC validation-date ===
+
+=== AC validation-amount ===
+Intent: Amount accepts digits with an optional fractional part and echoes the string as given; it refuses malformed values and a missing required parameter with 422.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app_server.validation import Amount
+
+probe = FastAPI()
+
+@probe.get(&quot;/a&quot;)
+def a_route(amount: Amount):
+    return {&quot;amount&quot;: amount}
+
+assert a_route(&quot;100&quot;) == {&quot;amount&quot;: &quot;100&quot;}
+
+client = TestClient(probe)
+
+for good in [&quot;100&quot;, &quot;250.25&quot;, &quot;0&quot;, &quot;0.50&quot;]:
+    response = client.get(&quot;/a&quot;, params={&quot;amount&quot;: good})
+    assert response.status_code == 200
+    assert response.json()[&quot;amount&quot;] == good
+
+for bad in [&quot;abc&quot;, &quot;1.&quot;, &quot;.5&quot;, &quot;-1&quot;, &quot;1e3&quot;, &quot;1,5&quot;, &quot;&quot;]:
+    response = client.get(&quot;/a&quot;, params={&quot;amount&quot;: bad})
+    assert response.status_code == 422, bad
+
+assert client.get(&quot;/a&quot;).status_code == 422
+=== END AC validation-amount ===
+
+=== AC validation-optional-date ===
+Intent: OptionalIsoDate may be omitted, passes a valid date through unchanged, and refuses a malformed value with 422 as a query parameter.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app_server.validation import OptionalIsoDate
+
+probe = FastAPI()
+
+@probe.get(&quot;/o&quot;)
+def o_route(start: OptionalIsoDate = None, end: OptionalIsoDate = None):
+    return {&quot;start&quot;: start, &quot;end&quot;: end}
+
+assert o_route() == {&quot;start&quot;: None, &quot;end&quot;: None}
+
+client = TestClient(probe)
+
+response = client.get(&quot;/o&quot;)
+assert response.status_code == 200
+assert response.json() == {&quot;start&quot;: None, &quot;end&quot;: None}
+
+start = &quot;2025-01-20&quot;
+end = &quot;2025-01-24&quot;
+response = client.get(&quot;/o&quot;, params={&quot;start&quot;: start, &quot;end&quot;: end})
+assert response.status_code == 200
+assert response.json() == {&quot;start&quot;: start, &quot;end&quot;: end}
+
+for bad in [&quot;2025-01-31-x&quot;, &quot;2025-02-30&quot;, &quot;nope&quot;]:
+    assert client.get(&quot;/o&quot;, params={&quot;start&quot;: bad}).status_code == 422, bad
+    assert client.get(&quot;/o&quot;, params={&quot;end&quot;: bad}).status_code == 422, bad
+=== END AC validation-optional-date ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Do not add any endpoint in this story.
+- Do not cache data read from the store between requests.
+- Do not open a database driver directly; use `open_database`.
+=== END ARTIFACT ===</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-CliUsage.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-CliUsage.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-CliUsage.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 2e325ade-510b-4db4-935c-46c4682e6e94 drydock_core_id: 2e325ade-510b-4db4-935c-46c4682e6e94</p>
+<hr>
+<h1>FEATURE: CLI Usage Errors</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Every usage error of the fxrates executable exits 2 with nothing on standard output.</td></tr><tr><td>Depends On</td><td>FEATURE-CliEntry.md, FEATURE-Init.md, FEATURE-LoadCommand.md, FEATURE-Fetch.md, FEATURE-ServeCommand.md</td></tr><tr><td>Consumes</td><td>fxrates init, fxrates load, fxrates fetch, fxrates serve, cli.main</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Usage errors are a distinct class of failure with their own exit status, <code>2</code>, separate from operational failure (<code>1</code>) and a rejected file (<code>3</code>). This feature verifies that every registered command follows the convention and fixes any command that does not.</p>
+<h2>Behavior</h2>
+<div class="scroll"><table><thead><tr><th>Case</th><th>Exit</th><th>Standard output</th><th>Standard error</th></tr></thead><tbody><tr><td>No command given</td><td>2</td><td>empty</td><td>one diagnostic</td></tr><tr><td>Unknown command</td><td>2</td><td>empty</td><td>one diagnostic</td></tr><tr><td>Wrong argument count for <code>init</code>, <code>load</code>, <code>fetch</code> or <code>serve</code></td><td>2</td><td>empty</td><td>one diagnostic</td></tr><tr><td><code>serve --port</code> with a value that is not an integer</td><td>2</td><td>empty</td><td>one diagnostic</td></tr></tbody></table></div>
+<ul><li>Usage errors are detected before any database or network access.</li><li>Parser errors, including those raised by <code>argparse</code>, are converted into the return value <code>2</code> by <code>cli.main</code>; they never escape as <code>SystemExit</code> with another status.</li><li>Diagnostics go to standard error only and are never compared.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-Init.md and FEATURE-LoadCommand.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC cli-usage-no-command ===<br>Intent: Invoking the executable with no command is a usage error: exit 2 with nothing on standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner() assert code == 2 assert out == &quot;&quot; assert err.strip() != &quot;&quot; === END AC cli-usage-no-command ===</p>
+<p>=== AC cli-usage-unknown-command ===<br>Intent: A command name that is not registered is a usage error: exit 2 with nothing on standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>name = &quot;frobnicate&quot; code, out, err = cli_runner(name) assert code == 2 assert out == &quot;&quot; assert err.strip() != &quot;&quot; === END AC cli-usage-unknown-command ===</p>
+<p>=== AC cli-usage-argument-counts ===<br>Intent: Each of init, load, fetch and serve refuses a wrong number of arguments with exit 2 and empty standard output; the cases cover too few and too many.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>cases = [ (&quot;init&quot;, &quot;extra&quot;), (&quot;load&quot;,), (&quot;load&quot;, &quot;first.csv&quot;, &quot;second.csv&quot;), (&quot;fetch&quot;, &quot;extra&quot;), (&quot;serve&quot;, &quot;extra&quot;), ] for args in cases: code, out, err = cli_runner(*args) assert code == 2, args assert out == &quot;&quot;, args assert err.strip() != &quot;&quot;, args === END AC cli-usage-argument-counts ===</p>
+<p>=== AC cli-usage-port-not-integer ===<br>Intent: serve --port rejects values that are not integers, including a decimal, with exit 2 before anything is bound.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>for value in (&quot;notaport&quot;, &quot;12.5&quot;, &quot;&quot;): code, out, err = cli_runner(&quot;serve&quot;, &quot;--port&quot;, value) assert code == 2, value assert out == &quot;&quot;, value assert err.strip() != &quot;&quot;, value === END AC cli-usage-port-not-integer ===</p>
+<p>=== AC cli-usage-valid-call-not-refused ===<br>Intent: A correctly formed command is not treated as a usage error: init against a fresh scratch store exits 0 with nothing on standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from drydock_acceptance import database_environment from cli.testing import cli_runner</p>
+<p>with database_environment(url=&quot;usage.db&quot;) as root: code, out, err = cli_runner(&quot;init&quot;) assert code == 0 assert out == &quot;&quot; assert (root / &quot;usage.db&quot;).exists() === END AC cli-usage-valid-call-not-refused ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>A usage error never writes to standard output.</li><li>A usage error never opens the database and never opens a network connection.</li><li>Exit status <code>2</code> is reserved for usage errors; operational failure is <code>1</code> and a rejected file is <code>3</code>.</li></ul></article>
+</main>
+</body>
+</html>

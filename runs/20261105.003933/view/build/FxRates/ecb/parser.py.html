@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/ecb/parser.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/ecb/parser.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/ecb/parser.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Parse an ECB euro reference rate history CSV. A pure function: no database, no floats.
+
+The whole text is validated before anything is returned. A file that breaks any rule raises
+``RejectedFile``; a partial result is never produced. Rate text is kept exactly as published.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import csv
+import datetime
+import io
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+__all__ = [&quot;History&quot;, &quot;RejectedFile&quot;, &quot;parse_history&quot;]
+
+NO_RATE = &quot;N/A&quot;
+HEADER_DATE = &quot;Date&quot;
+
+_DATE_SHAPE = re.compile(r&quot;[0-9]{4}-[0-9]{2}-[0-9]{2}&quot;)
+_CURRENCY = re.compile(r&quot;[A-Z]{3}&quot;)
+_RATE = re.compile(r&quot;[0-9]+(\.[0-9]+)?&quot;)
+
+
+class RejectedFile(Exception):
+    &quot;&quot;&quot;The file violates a rule; nothing from it may be stored.&quot;&quot;&quot;
+
+
+@dataclass(frozen=True)
+class History:
+    &quot;&quot;&quot;Result of a valid file.
+
+    ``entries`` holds ``(date, currency, rate)`` for every non-``N/A`` value, in file order.
+    ``dates`` counts the dates that have at least one entry.
+    &quot;&quot;&quot;
+
+    entries: list[tuple[str, str, str]]
+    dates: int
+
+
+def parse_history(text: str) -&gt; History:
+    &quot;&quot;&quot;Validate and parse the whole ECB history text, or raise ``RejectedFile``.&quot;&quot;&quot;
+    rows = list(csv.reader(io.StringIO(text)))
+    if not rows:
+        raise RejectedFile(&quot;file is empty; expected a header line&quot;)
+
+    currencies = _header_currencies(rows[0])
+    width = len(rows[0])
+
+    entries: list[tuple[str, str, str]] = []
+    seen_dates: set[str] = set()
+    dates_with_rates = 0
+
+    for number, row in enumerate(rows[1:], start=2):
+        if len(row) != width:
+            raise RejectedFile(f&quot;line {number}: expected {width} fields, found {len(row)}&quot;)
+        day = _checked_date(row[0], number)
+        if day in seen_dates:
+            raise RejectedFile(f&quot;line {number}: date {day} is repeated&quot;)
+        seen_dates.add(day)
+
+        row_entries = []
+        for currency, value in zip(currencies, row[1 : 1 + len(currencies)], strict=True):
+            if value == NO_RATE:
+                continue
+            _checked_rate(value, number, currency)
+            row_entries.append((day, currency, value))
+        if row_entries:
+            dates_with_rates += 1
+            entries.extend(row_entries)
+
+    return History(entries=entries, dates=dates_with_rates)
+
+
+def _header_currencies(header: list[str]) -&gt; list[str]:
+    &quot;&quot;&quot;Return the currency codes of a header; the ECB&#x27;s trailing empty field is ignored.&quot;&quot;&quot;
+    if not header or header[0] != HEADER_DATE:
+        raise RejectedFile(f&quot;header must begin with {HEADER_DATE!r}&quot;)
+    fields = header[1:]
+    if fields and fields[-1] == &quot;&quot;:
+        fields = fields[:-1]
+    for field in fields:
+        if not _CURRENCY.fullmatch(field):
+            raise RejectedFile(f&quot;header field {field!r} is not a three-letter uppercase currency code&quot;)
+    if len(set(fields)) != len(fields):
+        raise RejectedFile(&quot;header repeats a currency code&quot;)
+    return fields
+
+
+def _checked_date(value: str, number: int) -&gt; str:
+    if not _DATE_SHAPE.fullmatch(value):
+        raise RejectedFile(f&quot;line {number}: date {value!r} is not YYYY-MM-DD&quot;)
+    try:
+        datetime.date.fromisoformat(value)
+    except ValueError as exc:
+        raise RejectedFile(f&quot;line {number}: date {value!r} is not a calendar date&quot;) from exc
+    return value
+
+
+def _checked_rate(value: str, number: int, currency: str) -&gt; None:
+    if not _RATE.fullmatch(value):
+        raise RejectedFile(f&quot;line {number}: {currency} value {value!r} is not a decimal number&quot;)
+    if Decimal(value).is_zero():
+        raise RejectedFile(f&quot;line {number}: {currency} value {value!r} is zero&quot;)
+</pre></article>
+</main>
+</body>
+</html>

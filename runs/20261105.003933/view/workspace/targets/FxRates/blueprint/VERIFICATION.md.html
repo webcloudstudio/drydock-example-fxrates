@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/VERIFICATION.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/VERIFICATION.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/VERIFICATION.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 04cde744-da51-4fca-9d68-0fbc72518e6e drydock_core_id: 04cde744-da51-4fca-9d68-0fbc72518e6e</p>
+<hr>
+<h1>FEATURE: Verification</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Terminal release gate that runs the supplied grader against the completed application.</td></tr><tr><td>Depends On</td><td>FEATURE-OfflineTests.md</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>This is the terminal story. Every other story precedes it. It runs the unfiltered supplied grader, <code>sh sources/run.sh</code>, from the application root and requires exit 0. The grader initializes a fresh temporary store, loads the supplied ECB files, starts <code>./fxrates serve</code> on a free local port, and makes 35 checks of command output and HTTP status and JSON body.</p>
+<h2>Behavior</h2>
+<ul><li>The grader&#x27;s exit status is the whole verdict.</li><li>A failure is fixed in the owning application code. The grader, its data files, and everything under <code>sources/</code> are never modified, regenerated, or substituted.</li><li>Application code never reads <code>sources/run.sh</code> or any supplied data file.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by DATABASE.md and the feature stories that cite it.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC grader-passes ===<br>Intent: The completed application makes the supplied grader sources/run.sh exit 0, meaning all of its checks pass.<br>Suite: full<br>Requires: executable=sh; scope=test<br>Requires: executable=python3; scope=test</p>
+<p>import subprocess import sys</p>
+<p>result = subprocess.run( [&quot;sh&quot;, &quot;sources/run.sh&quot;], capture_output=True, text=True, timeout=900, ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 0 === END AC grader-passes ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not modify, rewrite, regenerate, or substitute any file under <code>sources/</code>.</li><li>Do not read <code>sources/run.sh</code> or any supplied data file from application code.</li><li>Do not hardcode a rate, a date, a count, or a computed value; every value comes from a query.</li></ul></article>
+</main>
+</body>
+</html>

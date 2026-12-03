@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_network_guard.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_network_guard.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_network_guard.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;The autouse guard denies non-loopback socket connections and allows local ones.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import socket
+from pathlib import Path
+
+import pytest
+
+
+def _loopback_is_up() -&gt; bool:
+    &quot;&quot;&quot;Return True when a TCP connection over 127.0.0.1 succeeds (false inside a netns with lo down).&quot;&quot;&quot;
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+            server.bind((&quot;127.0.0.1&quot;, 0))
+            server.listen(1)
+            port = server.getsockname()[1]
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+                client.connect((&quot;127.0.0.1&quot;, port))
+    except OSError:
+        return False
+    return True
+
+
+def test_connection_to_remote_address_is_refused() -&gt; None:
+    # 203.0.113.0/24 is documentation space; the guard must refuse before any packet is sent.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        with pytest.raises(OSError, match=&quot;network connection denied&quot;):
+            sock.connect((&quot;203.0.113.1&quot;, 80))
+
+
+def test_connection_to_remote_address_ex_reports_refusal() -&gt; None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        with pytest.raises(OSError, match=&quot;network connection denied&quot;):
+            sock.connect_ex((&quot;203.0.113.1&quot;, 80))
+
+
+def test_unix_socket_connection_is_allowed(tmp_path: Path) -&gt; None:
+    path = str(tmp_path / &quot;guard.sock&quot;)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+        server.bind(path)
+        server.listen(1)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.connect(path)
+            accepted, _ = server.accept()
+            accepted.close()
+
+
+@pytest.mark.skipif(not _loopback_is_up(), reason=&quot;loopback interface is down in this network namespace&quot;)
+def test_tcp_connection_to_loopback_is_allowed() -&gt; None:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.bind((&quot;127.0.0.1&quot;, 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+            client.connect((&quot;127.0.0.1&quot;, port))
+            accepted, _ = server.accept()
+            accepted.close()
+            assert client.getpeername() == (&quot;127.0.0.1&quot;, port)
+</pre></article>
+</main>
+</body>
+</html>

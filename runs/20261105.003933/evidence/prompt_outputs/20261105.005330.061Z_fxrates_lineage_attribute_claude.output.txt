@@ -1,0 +1,36 @@
+<requirement name="ecb-history-format" stories="ecb-parser,load-command">
+Date,USD,JPY,GBP,CHF,SEK,CAD,AUD,CNY,HRK,
+</requirement>
+<requirement name="daily-rate-rows" stories="ecb-parser,rate-storage,load-command">
+2025-01-31,1.0393,160.99,0.83608,0.9449,11.474,1.5035,1.6702,7.5363,N/A,
+</requirement>
+<requirement name="missing-rate-marker" stories="ecb-parser,rate-storage">
+2025-01-30,1.0403,160.32,0.83685,0.9441,11.47,1.4997,1.6705,7.5436,N/A,
+</requirement>
+<unattached story="foundation-python"/>
+<unattached story="database"/>
+<unattached story="web-server"/>
+<unattached story="cli-entry"/>
+<unattached story="init-command"/>
+<unattached story="load-unreadable"/>
+<unattached story="fetch-download"/>
+<unattached story="effective-date"/>
+<unattached story="health"/>
+<unattached story="currencies"/>
+<unattached story="stats"/>
+<unattached story="history-summary"/>
+<unattached story="fetch-failure"/>
+<unattached story="serve-command"/>
+<unattached story="history-unknown"/>
+<unattached story="history-empty"/>
+<unattached story="rates-by-date"/>
+<unattached story="eur-base"/>
+<unattached story="serve-visibility"/>
+<unattached story="rates-latest"/>
+<unattached story="convert-amount"/>
+<unattached story="convert-latest"/>
+<unattached story="request-validation"/>
+<unattached story="cli-usage"/>
+<unattached story="cli-help"/>
+<unattached story="quality-offline"/>
+<unattached story="verification"/>

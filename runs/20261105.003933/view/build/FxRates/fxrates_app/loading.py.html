@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/loading.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/loading.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/loading.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Shared load pipeline: validate a whole ECB history file, then store it.
+
+``fxrates load`` and ``fxrates fetch`` both call ``load_csv_text``. The text is parsed and
+validated in full before the store is opened, so a rejected file performs no write and does
+not even create the store.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from ecb import parse_history
+from fxrates_app.config import database_dsn
+from fxrates_app.rates import store_history
+from persistence import open_database
+
+__all__ = [&quot;load_csv_text&quot;]
+
+
+def load_csv_text(text: str) -&gt; tuple[int, int]:
+    &quot;&quot;&quot;Validate ``text`` as an ECB history file and store it; return ``(dates, rates)``.
+
+    Raises ``ecb.RejectedFile`` for an invalid file, before any store access. Persistence
+    errors propagate to the caller unchanged.
+    &quot;&quot;&quot;
+    history = parse_history(text)
+    db = open_database(database_dsn())
+    try:
+        return store_history(db, history.entries)
+    finally:
+        db.close()
+</pre></article>
+</main>
+</body>
+</html>

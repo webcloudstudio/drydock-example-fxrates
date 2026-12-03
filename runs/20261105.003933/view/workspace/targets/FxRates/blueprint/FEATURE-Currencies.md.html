@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-Currencies.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-Currencies.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-Currencies.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 827bcfda-9072-4f97-8a9b-e28e2ba3b17c drydock_core_id: 827bcfda-9072-4f97-8a9b-e28e2ba3b17c</p>
+<hr>
+<h1>FEATURE: Currencies</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>List every currency with at least one stored rate at GET /currencies.</td></tr><tr><td>Depends On</td><td>FEATURE-WebServer.md, DATABASE.md</td></tr><tr><td>Provides</td><td>GET /currencies</td></tr><tr><td>Consumes</td><td>rates.list_all, app_server.create_app</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>GET /currencies</code> tells a caller which currencies the store can answer for.</p>
+<h2>Behavior</h2>
+<ul><li>Returns 200 with <code>{&quot;base&quot;: &quot;EUR&quot;, &quot;currencies&quot;: [&lt;code&gt;, ...]}</code>.</li><li>The list holds each currency with at least one stored rate, once, in ascending order.</li><li>EUR appears only if it has a stored rate. A currency with only <code>N/A</code> values is never stored, so it is absent.</li><li>The list is computed per request from <code>db.rates.list_all()</code>.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-002</code> — read: list every stored rate - supplies: — - returns: <code>currency</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC currencies-lists-seeded ===<br>Intent: Seeded currencies appear in the response exactly once and the whole list is ascending and duplicate free, with base EUR.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>seeded = [ (&quot;2999-07-01&quot;, &quot;ZZB&quot;, &quot;2.5&quot;), (&quot;2999-07-01&quot;, &quot;ZZA&quot;, &quot;1.5&quot;), (&quot;2999-07-02&quot;, &quot;ZZA&quot;, &quot;1.6&quot;), ]</p>
+<p>client = web_client() with db_session() as db: for d, c, r in seeded: db.rates.replace_rate(date=d, currency=c, rate=r)</p>
+<p>response = client.get(&quot;/currencies&quot;) assert response.status_code == 200 body = response.json() assert body[&quot;base&quot;] == &quot;EUR&quot; codes = body[&quot;currencies&quot;] assert codes == sorted(set(codes)) for _, c, _ in seeded: assert codes.count(c) == 1 === END AC currencies-lists-seeded ===</p>
+<p>=== AC currencies-matches-repository ===<br>Intent: The listed currencies equal the sorted distinct currencies derived from every stored row, so the list comes from the store.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>def field(row, name): return row[name] if isinstance(row, dict) else getattr(row, name)</p>
+<p>client = web_client() with db_session() as db: db.rates.replace_rate(date=&quot;2999-06-01&quot;, currency=&quot;ZZD&quot;, rate=&quot;4.5&quot;) expected = sorted({field(r, &quot;currency&quot;) for r in db.rates.list_all()})</p>
+<p>response = client.get(&quot;/currencies&quot;) assert response.status_code == 200 assert response.json()[&quot;currencies&quot;] == expected === END AC currencies-matches-repository ===</p>
+<p>=== AC currencies-empty-store ===<br>Intent: On an initialized store with no rates the currency list is empty and the base is still EUR.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from drydock_acceptance import database_environment from persistence import initialize_database from fxrates_app.config import database_dsn from app_server.testing import web_client</p>
+<p>with database_environment(url=&quot;empty.db&quot;) as root: db = initialize_database(database_dsn()) db.close() client = web_client() response = client.get(&quot;/currencies&quot;) assert response.status_code == 200 body = response.json() assert body[&quot;base&quot;] == &quot;EUR&quot; assert body[&quot;currencies&quot;] == [] === END AC currencies-empty-store ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>EUR is never added to the list unless it has a stored rate.</li><li>The currency list is derived from stored rows on every request and is never hardcoded.</li></ul></article>
+</main>
+</body>
+</html>

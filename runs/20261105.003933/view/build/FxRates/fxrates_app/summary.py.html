@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/summary.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/summary.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/summary.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Read-side summaries of the stored rates: currencies, store statistics, and a currency history.
+
+These functions hold the business rules and have no HTTP dependency. Every value is computed from
+rows read through the repository on each call; nothing is cached or hardcoded. Rates stay as the
+published text and are compared and averaged only through ``decimal``.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+
+from persistence import Database
+
+__all__ = [&quot;BASE_CURRENCY&quot;, &quot;UnknownCurrency&quot;, &quot;currencies&quot;, &quot;history&quot;, &quot;stats&quot;]
+
+BASE_CURRENCY = &quot;EUR&quot;
+_MEAN_QUANTUM = Decimal(&quot;0.000001&quot;)
+_MEAN_PRECISION = 60
+
+
+class UnknownCurrency(LookupError):
+    &quot;&quot;&quot;No stored rate exists for the currency at all; the HTTP boundary maps this to 404.&quot;&quot;&quot;
+
+
+def currencies(db: Database) -&gt; list[str]:
+    &quot;&quot;&quot;Each currency with at least one stored rate, once, ascending.&quot;&quot;&quot;
+    return sorted({row.currency for row in db.rates.list_all()})
+
+
+def stats(db: Database) -&gt; dict[str, int | str | None]:
+    &quot;&quot;&quot;Counts of stored rows and distinct dates, and the first and last stored dates.&quot;&quot;&quot;
+    rows = db.rates.list_all()
+    days = sorted({row.date for row in rows})
+    return {
+        &quot;dates&quot;: len(days),
+        &quot;rates&quot;: len(rows),
+        &quot;first&quot;: days[0] if days else None,
+        &quot;last&quot;: days[-1] if days else None,
+    }
+
+
+def history(db: Database, code: str, start: str | None, end: str | None) -&gt; dict[str, object]:
+    &quot;&quot;&quot;Summarize one currency&#x27;s stored rates over an optional inclusive period.
+
+    ``points`` is ascending by date and carries each rate as stored. ``min`` and ``max`` are the
+    stored text of the smallest and largest rate by value. ``mean`` is the exact mean rounded half
+    to even to six decimals and written with six decimals. With no points in the period, count is 0
+    and the summary values are ``None``. A currency with no stored rate at all raises
+    ``UnknownCurrency``, whatever the period.
+    &quot;&quot;&quot;
+    # The repository compares every argument it is given, so an omitted bound must not be passed.
+    bounds = {name: value for name, value in ((&quot;start_date&quot;, start), (&quot;end_date&quot;, end)) if value is not None}
+    rows = db.rates.list_by_currency(currency=code, **bounds)
+    if not rows and not db.rates.list_by_currency(currency=code):
+        raise UnknownCurrency(code)
+    points = [{&quot;date&quot;: row.date, &quot;rate&quot;: row.rate} for row in rows]
+    summary: dict[str, object] = {
+        &quot;currency&quot;: code,
+        &quot;base&quot;: BASE_CURRENCY,
+        &quot;count&quot;: len(rows),
+        &quot;min&quot;: None,
+        &quot;max&quot;: None,
+        &quot;mean&quot;: None,
+        &quot;points&quot;: points,
+    }
+    if not rows:
+        return summary
+    summary[&quot;min&quot;] = min((row.rate for row in rows), key=Decimal)
+    summary[&quot;max&quot;] = max((row.rate for row in rows), key=Decimal)
+    summary[&quot;mean&quot;] = _mean_text([Decimal(row.rate) for row in rows])
+    return summary
+
+
+def _mean_text(values: list[Decimal]) -&gt; str:
+    with localcontext() as context:
+        context.prec = _MEAN_PRECISION
+        mean = (sum(values, Decimal(0)) / len(values)).quantize(_MEAN_QUANTUM, rounding=ROUND_HALF_EVEN)
+    return f&quot;{mean:.6f}&quot;
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-Init.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-Init.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-Init.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 66657a4a-c3bd-4ba9-88f7-a0778436a379 drydock_core_id: 66657a4a-c3bd-4ba9-88f7-a0778436a379</p>
+<hr>
+<h1>FEATURE: Init</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>The fxrates init command creates missing tables and indexes and preserves existing data.</td></tr><tr><td>Depends On</td><td>FEATURE-CliEntry.md, DATABASE.md</td></tr><tr><td>Provides</td><td>fxrates init</td></tr><tr><td>Consumes</td><td>persistence.initialize_database, fxrates_app.config.database_dsn, cli.main</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Initialize the selected store so later commands and the server can use it.</p>
+<h2>Behavior</h2>
+<ul><li><code>fxrates init</code> calls <code>persistence.initialize_database(database_dsn())</code>, closes the returned</li></ul>
+<p>database, prints nothing to standard output, and exits <code>0</code>.</p>
+<ul><li>It creates the parent directory of a database file path when that directory is missing.</li><li>A second init succeeds and every stored rate is unchanged. Init never drops tables, deletes records,</li></ul>
+<p>or migrates existing tables.</p>
+<ul><li>Opening a database never initializes it.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by DATABASE.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC init-creates-store ===<br>Intent: Init on a missing store, including a missing parent directory, exits 0 with empty standard output and leaves a usable store file that accepts a rate round trip.<br>Requires: executable=python3; scope=test</p>
+<p>import os from drydock_acceptance import database_environment from cli.testing import cli_runner from fxrates_app.config import database_dsn from persistence import open_database</p>
+<p>def field(row, name): return row[name] if isinstance(row, dict) else getattr(row, name)</p>
+<p>date = &quot;2999-01-02&quot; currency = &quot;ZZA&quot; rate = &quot;0.943&quot;</p>
+<p>with database_environment(url=&quot;nested/inner/init.db&quot;) as root: assert not os.path.exists(root / &quot;nested&quot; / &quot;inner&quot; / &quot;init.db&quot;) code, out, err = cli_runner(&quot;init&quot;) assert code == 0 assert out == &quot;&quot; assert os.path.isfile(root / &quot;nested&quot; / &quot;inner&quot; / &quot;init.db&quot;)</p>
+<p>db = open_database(database_dsn()) try: db.rates.replace_rate(date=date, currency=currency, rate=rate) rows = db.rates.list_by_date(date=date) assert [(field(r, &quot;currency&quot;), field(r, &quot;rate&quot;)) for r in rows] == [(currency, rate)] finally: db.close() === END AC init-creates-store ===</p>
+<p>=== AC init-repeat-preserves ===<br>Intent: A second init succeeds and every previously stored rate is unchanged, so init never drops or deletes data.<br>Requires: executable=python3; scope=test</p>
+<p>from drydock_acceptance import database_environment from cli.testing import cli_runner from fxrates_app.config import database_dsn from persistence import open_database</p>
+<p>def field(row, name): return row[name] if isinstance(row, dict) else getattr(row, name)</p>
+<p>seeded = [(&quot;2999-02-03&quot;, &quot;ZZA&quot;, &quot;1.0393&quot;), (&quot;2999-02-03&quot;, &quot;ZZB&quot;, &quot;160.30&quot;), (&quot;2999-02-04&quot;, &quot;ZZA&quot;, &quot;7.5&quot;)]</p>
+<p>with database_environment(url=&quot;repeat.db&quot;) as root: code, out, err = cli_runner(&quot;init&quot;) assert code == 0 assert out == &quot;&quot;</p>
+<p>db = open_database(database_dsn()) try: for d, c, r in seeded: db.rates.replace_rate(date=d, currency=c, rate=r) finally: db.close()</p>
+<p>code, out, err = cli_runner(&quot;init&quot;) assert code == 0 assert out == &quot;&quot;</p>
+<p>db = open_database(database_dsn()) try: rows = db.rates.list_all() got = [(field(r, &quot;date&quot;), field(r, &quot;currency&quot;), field(r, &quot;rate&quot;)) for r in rows] finally: db.close() assert got == sorted(seeded) === END AC init-repeat-preserves ===</p>
+<p>=== AC open-does-not-initialize ===<br>Intent: Opening a store that was never initialized does not create the rates table, so a query against it fails; only init creates tables.<br>Requires: executable=python3; scope=test</p>
+<p>from drydock_acceptance import database_environment from fxrates_app.config import database_dsn from persistence import open_database</p>
+<p>with database_environment(url=&quot;never-initialized.db&quot;) as root: failed = False try: db = open_database(database_dsn()) try: db.rates.list_all() finally: db.close() except Exception: failed = True assert failed === END AC open-does-not-initialize ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Init never drops tables, deletes records, or migrates existing table definitions.</li><li>Init prints nothing to standard output.</li><li>Application code never authors SQL or reads the schema script directly.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/commands/13-after-initial-build-build-status.stdout.log</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/commands/13-after-initial-build-build-status.stdout.log</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/commands/13-after-initial-build-build-status.stdout.log">Raw file</a></div></header>
+<article class="doc"><pre>Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+Next: (no actionable steps — all done or blocked)
+
+Blueprint: FxRates
+Target: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/targets/FxRates
+Rows: &lt;state&gt; &lt;type&gt;  &lt;Name&gt;  [&lt;id&gt;]   — pass [&lt;id&gt;] to --step
+Block: Build Block 1 · Foundational  [block-1]   — [built] story Stand up the Python project tree, environment, test runner, and database configuration.  [foundation-python] — complete
+Block: Build Block 2 · Foundational  [block-2]   — [built] story Declare the rates table and its repository operations and generate the persistence package.  [database] — complete
+
+Block: Build Block 3 · Foundational  [block-3]   — 2/2 stories complete
+  [built]   story  Provide the FastAPI application factory, database dependency, and shared request validators.  [web-server]
+  [built]   story  Provide the fxrates executable and the CLI dispatcher with its exit-code convention.  [cli-entry]
+
+Block: Build Block 4 · Service  [block-4]   — 2/2 stories complete
+  [built]   story  Implement fxrates init to create missing tables and indexes and preserve existing data.  [init-command]
+  [built]   story  Parse and fully validate an ECB history CSV before any write.  [ecb-parser]
+Block: Build Block 5 · Service  [block-5]   — [built] story Store parsed rates as exact text, replacing the same date and currency, in one write pass after validation.  [rate-storage] — complete
+Block: Build Block 6 · Service  [block-6]   — [built] story Implement fxrates load, reporting the stored counts and exiting 3 for a rejected file.  [load-command] — complete
+Block: Build Block 7 · Service  [block-7]   — [built] story Report an unreadable or missing load file as an operational failure with exit 1.  [load-unreadable] — complete
+
+Block: Build Block 8 · Service  [block-8]   — 6/6 stories complete
+  [built]   story  Implement fxrates fetch to download the ECB zip, extract the CSV, and load it as load does.  [fetch-download]
+  [built]   story  Resolve a requested date to the latest publication on or before it.  [effective-date]
+  [built]   story  Answer GET /health.  [health]
+  [built]   story  List stored currencies at GET /currencies.  [currencies]
+  [built]   story  Report store statistics at GET /stats.  [stats]
+  [built]   story  Summarize a currency&#x27;s history at GET /history/{code}.  [history-summary]
+
+Block: Build Block 9 · Service  [block-9]   — 6/6 stories complete
+  [built]   story  A failed download exits 1 and leaves the store unchanged.  [fetch-failure]
+  [built]   story  Implement fxrates serve on 127.0.0.1 with uvicorn, a default port of 8000, and clean SIGTERM shutdown.  [serve-command]
+  [built]   story  Refuse history for a currency with no stored rate.  [history-unknown]
+  [built]   story  Return an empty history when no points match, including when start is after end.  [history-empty]
+  [built]   story  Return all rates on the effective date at GET /rates/{date}.  [rates-by-date]
+  [built]   story  Provide rate lookup and cross-rate computation with EUR as the implicit base of 1.  [eur-base]
+
+Block: Build Block 10 · Service  [block-10]   — 3/3 stories complete
+  [built]   story  A load that completes while the server runs is visible to the next request.  [serve-visibility]
+  [built]   story  Return the latest publication at GET /rates/latest.  [rates-latest]
+  [built]   story  Convert an amount at GET /convert using exact decimals rounded half to even.  [convert-amount]
+Block: Build Block 11 · Service  [block-11]   — [built] story Convert on the latest publication when no date is given.  [convert-latest] — complete
+
+Block: Build Block 12 · Service  [block-12]   — 2/2 stories complete
+  [built]   story  Refuse malformed requests with 422 and confirm unknown currencies give 404 across the API.  [request-validation]
+  [built]   story  Refuse usage errors with exit code 2.  [cli-usage]
+Block: Build Block 13 · Service  [block-13]   — [built] story Provide help text for every command.  [cli-help] — complete
+Block: Build Block 14 · Service  [block-14]   — [built] story Ensure bin/test.sh runs the whole offline pytest suite and exits zero.  [quality-offline] — complete
+Block: Build Block 15 · Feature  [block-15]   — [built] story Terminal gate: the supplied grader passes against the completed application.  [verification] — complete
+
+Steps: 30 total — 0 done, 30 built (await verify), 0 in review, 0 pending, 0 blocked by questions, 0 failed (0% complete)
+Buildable now: (none)
+</pre></article>
+</main>
+</body>
+</html>

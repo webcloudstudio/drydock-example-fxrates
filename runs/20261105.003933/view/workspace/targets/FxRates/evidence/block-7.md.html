@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/evidence/block-7.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/evidence/block-7.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/evidence/block-7.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 7 · Service (block-7)</h1>
+<ul><li>block type: block</li><li>date: 2026-11-04</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 8557</li><li>execution id: 20261105.013653.155Z-830ff51c</li></ul>
+<h2>Stories built</h2>
+<ul><li>Report an unreadable or missing load file as an operational failure with exit 1. (load-unreadable) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>FEATURE-LoadUnreadable.md#881c003d-f135-5ce3-89c7-d5690a3fe7fd: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-LoadUnreadable.md#8d4a928c-931b-5038-9483-07cf87eb4929: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-LoadUnreadable.md#bc87f736-bd54-5775-8339-31c0c9623094: executable=python3; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 1245)</li><li>compass: COMPASS.md (SP 1152)</li><li>implements: FEATURE-LoadUnreadable.md (SP 992)</li><li>context: ARCHITECTURE_compact.md (SP 397)</li><li>context: DATABASE_compact.md (SP 334)</li><li>stack: common_compact.md (SP 1653)</li><li>stack: cli.md (SP 2689)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>data/app.db-shm</li><li>data/app.db-wal</li><li>fxrates_app/commands.py</li><li>tests/test_load_command.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>GREEN (prepassed): 881c003d-f135-5ce3-89c7-d5690a3fe7fd (FEATURE-LoadUnreadable.md)</li></ul>
+<p>intent: A path that does not exist exits 1 with nothing on stdout and stores nothing new. return code: 0</p>
+<ul><li>GREEN (prepassed): 8d4a928c-931b-5038-9483-07cf87eb4929 (FEATURE-LoadUnreadable.md)</li></ul>
+<p>intent: A path naming a directory cannot be read and exits 1 with nothing on stdout. return code: 0</p>
+<ul><li>RED: bc87f736-bd54-5775-8339-31c0c9623094 (FEATURE-LoadUnreadable.md)</li></ul>
+<p>intent: A file whose bytes are not valid text exits 1, not 3, with nothing on stdout. return code: 1 stderr: --- drydock: values at failure --- code = 3 --- drydock: end values --- Traceback (most recent call last): File &quot;bc87f736-bd54-5775-8339-31c0c9623094.py&quot;, line 10, in &lt;module&gt; assert code == 1 ^^^^^^^^^ AssertionError</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: 881c003d-f135-5ce3-89c7-d5690a3fe7fd (FEATURE-LoadUnreadable.md)</li></ul>
+<p>intent: A path that does not exist exits 1 with nothing on stdout and stores nothing new. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 8d4a928c-931b-5038-9483-07cf87eb4929 (FEATURE-LoadUnreadable.md)</li></ul>
+<p>intent: A path naming a directory cannot be read and exits 1 with nothing on stdout. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: bc87f736-bd54-5775-8339-31c0c9623094 (FEATURE-LoadUnreadable.md)</li></ul>
+<p>intent: A file whose bytes are not valid text exits 1, not 3, with nothing on stdout. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Build summary</h2>
+<p>The load command already maps <code>OSError</code> (missing path, directory) to exit 1. The gap is the undecodable-file branch, which currently returns exit 3 and must return 1 per the spec. I&#x27;ll check the test runner and baseline before editing.Baseline is 151 passing. Now I&#x27;ll move the undecodable-file case to the operational path.Now I&#x27;ll update the existing non-UTF-8 test, which pinned the old exit 3 behavior, and add the read-failure tests the spec calls for.The unreadable-file path now exits 1 with one stderr line, and the full suite passes (154 tests, up from 151).</p>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>fxrates_app/commands.py</li><li>tests/test_load_command.py</li></ul>
+<p>SUMMARY:</p>
+<ul><li><code>fxrates_app/commands.py</code>: <code>load()</code> now raises <code>OperationalError</code> for a <code>UnicodeDecodeError</code> instead of printing and returning exit 3. Missing paths and directories already went through the <code>OSError</code> branch to exit 1. All three read failures now exit 1 with empty stdout and one stderr line, before any store is opened. Exit 3 is still used for validation rejections.</li><li><code>tests/test_load_command.py</code>: the existing <code>test_non_utf8_file_is_rejected_with_exit_three</code> asserted the old behavior, so I changed it to expect exit 1. I added tests for undecodable bytes, a missing file, and a directory path. Each checks the exit status, empty stdout, one stderr line, and that no rows are stored by reading them back through <code>open_database</code>.</li></ul>
+<p>Checks run:</p>
+<ul><li><code>.venv/bin/python -m pytest -q</code> in the build directory: 154 passed (baseline was 151 passed before the change).</li><li>Ran <code>cli_runner(&quot;load&quot;, ...)</code> directly against undecodable bytes, a missing path, and a directory. Results: exit 1, empty stdout, one stderr line each.</li></ul>
+<p>Not run: <code>sh bin/test.sh</code> (it writes a log under <code>data/logs/</code>; the pytest run covers the same tests) and <code>sh sources/run.sh</code> (terminal story, not part of this block). Nothing was committed, per the build rules. <code>sources/</code> and the protected Drydock paths were not touched.</p>
+<p>BLOCKERS: none</p></article>
+</main>
+</body>
+</html>

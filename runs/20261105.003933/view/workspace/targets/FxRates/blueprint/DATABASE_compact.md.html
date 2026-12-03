@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/DATABASE_compact.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/DATABASE_compact.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/DATABASE_compact.md">Raw file</a></div></header>
+<article class="doc"><p>&lt;!-- Compacted from DATABASE.md sha256=5bae89de5e6263e687378584a4dadd683525a964319aa63e3cd6bdcc1e1b97c9 on 2026-11-04 by drydock build agent --&gt;</p>
+<p>Store: <code>persistence.open_database(dsn) -&gt; Database</code>; <code>persistence.initialize_database(dsn) -&gt; Database</code> (creates missing tables, preserves data). Operations: <code>db.rates.replace_rate(date, currency, rate) -&gt; row(id,date,currency,rate)</code> (upsert on date+currency); <code>db.rates.list_all() -&gt; rows</code> (date asc, currency asc); <code>db.rates.list_by_date(date) -&gt; rows</code> (currency asc); <code>db.rates.list_by_currency(currency, start_date=None, end_date=None) -&gt; rows</code> (inclusive bounds, date asc). Rates are stored as ECB text, never floats. Table <code>rates(id PK, date TEXT, currency TEXT, rate TEXT)</code>, UNIQUE(date,currency), INDEX(currency,date). Config: <code>fxrates_app.config.database_dsn()</code> (DATABASE_URL, then DATABASE_PATH, then data/app.db).</p></article>
+</main>
+</body>
+</html>

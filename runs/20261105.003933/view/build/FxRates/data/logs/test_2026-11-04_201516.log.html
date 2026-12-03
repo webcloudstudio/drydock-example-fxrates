@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/data/logs/test_2026-11-04_201516.log</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/data/logs/test_2026-11-04_201516.log</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../build/FxRates/data/logs/test_2026-11-04_201516.log">Raw file</a></div></header>
+<article class="doc"><pre>=== test started at 2026-11-04 20:15:16 ===
+Working dir: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application
+---
+.........F....F....................................................      [100%]
+=================================== FAILURES ===================================
+________ test_unknown_option_on_registered_command_is_passed_to_handler ________
+
+probe_command = &lt;function probe_command.&lt;locals&gt;.add at 0x7f36e4cc4680&gt;
+
+    def test_unknown_option_on_registered_command_is_passed_to_handler(probe_command) -&gt; None:
+        seen: list[list[str]] = []
+        probe_command(&quot;zz-test-opts&quot;, lambda args: seen.append(list(args)) or 0)
+    
+        code, _, _ = cli_runner(&quot;zz-test-opts&quot;, &quot;--json&quot;, &quot;-x&quot;)
+    
+&gt;       assert code == 0
+E       assert 2 == 0
+
+tests/test_cli_dispatch.py:49: AssertionError
+___________ test_help_flag_is_not_swallowed_by_a_registered_command ____________
+
+probe_command = &lt;function probe_command.&lt;locals&gt;.add at 0x7f36e4d41800&gt;
+
+    def test_help_flag_is_not_swallowed_by_a_registered_command(probe_command) -&gt; None:
+        seen: list[list[str]] = []
+        probe_command(&quot;zz-test-passthrough&quot;, lambda args: seen.append(list(args)) or 0)
+    
+        cli_runner(&quot;zz-test-passthrough&quot;, &quot;-h&quot;)
+    
+&gt;       assert seen == [[&quot;-h&quot;]]
+E       AssertionError: assert [] == [[&#x27;-h&#x27;]]
+E         
+E         Right contains one more item: [&#x27;-h&#x27;]
+E         Use -v to get more diff
+
+tests/test_cli_dispatch.py:97: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_cli_dispatch.py::test_unknown_option_on_registered_command_is_passed_to_handler
+FAILED tests/test_cli_dispatch.py::test_help_flag_is_not_swallowed_by_a_registered_command
+2 failed, 65 passed in 11.47s
+=== test finished at 2026-11-04 20:15:31 with exit 1 ===
+</pre></article>
+</main>
+</body>
+</html>

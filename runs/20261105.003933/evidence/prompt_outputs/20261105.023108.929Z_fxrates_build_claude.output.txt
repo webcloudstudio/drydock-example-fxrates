@@ -1,0 +1,27 @@
+The convert logic already handles a missing date. The remaining work is the tests for this story. I'll check the existing convert tests and fixtures so the new ones match.Most of the story's behavior is already covered in `tests/test_convert.py`. I'll run the current suite to get a baseline before adding anything.Baseline is green: 268 passed. The story's behavior is already in place, so I'll add a focused test file for the no-date path. It covers the three declared acceptance cases plus the gaps I found: a currency missing on the latest date, and seeing a newer publication without restarting.Convert on the latest publication is done. The no-date path was already implemented in `fxrates_app/convert.py` and `app_server/routes.py`, so this step only adds tests.
+
+I added `tests/test_convert_latest.py` with six tests. They cover:
+- The response `date` is the latest stored date, and rate and result come from that date's rates.
+- The rate is taken from the latest date only, not an earlier one.
+- A `from=EUR` request with no date uses an implicit rate of 1.
+- A non-EUR currency with no rate on the latest date gives 404.
+- A publication stored after an earlier request is picked up by the next request.
+- A missing or malformed `amount` with no date gives 422.
+
+The empty-store 404 without a date was already covered in `tests/test_convert.py`, so I did not duplicate it.
+
+Checks run in this build directory:
+- `python -m pytest -q` before the change: 268 passed.
+- `python -m pytest -q tests/test_convert_latest.py tests/test_convert.py`: 31 passed.
+- `python -m pytest -q` after the change: 275 passed.
+- `sh bin/test.sh`: exit 0.
+
+I did not paste the three acceptance-criterion blocks from the spec into the harness directly. I wrote the tests to check the same behavior, using isolated stores under `tmp_path`. Drydock runs the declared criteria itself.
+
+FILES CHANGED:
+- tests/test_convert_latest.py
+
+RESULT: SUCCESS
+
+SUMMARY:
+The convert-latest behavior was already implemented, so I added tests only. The new file covers the latest-date response, the EUR leg, the 404 on a missing latest-date rate, freshness across requests, and 422 validation without a date. The full suite passes (275) and `bin/test.sh` exits 0. Nothing was committed.

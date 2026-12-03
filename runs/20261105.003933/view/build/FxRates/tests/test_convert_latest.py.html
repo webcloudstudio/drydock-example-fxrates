@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_convert_latest.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_convert_latest.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_convert_latest.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;GET /convert without a ``date``: the latest publication is the effective date.
+
+Each test uses its own store under ``tmp_path``. Expected values are computed here with ``decimal``
+at high precision and rounded only at the output, then compared with the parsed JSON body.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app_server.testing import web_client
+from fxrates_app.config import database_dsn
+from persistence import Database, initialize_database
+
+ROUTE = &quot;/convert&quot;
+
+
+@pytest.fixture
+def db(database_env: Callable[..., None], tmp_path: Path) -&gt; Iterator[Database]:
+    database_env(path=str(tmp_path / &quot;convert_latest.db&quot;))
+    database = initialize_database(database_dsn())
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+@pytest.fixture
+def client(db: Database) -&gt; TestClient:
+    return web_client()
+
+
+def _seed(db: Database, day: str, rates: dict[str, str]) -&gt; None:
+    for code, text in rates.items():
+        db.rates.replace_rate(date=day, currency=code, rate=text)
+
+
+def _expected(amount: str, from_rate: str, to_rate: str) -&gt; tuple[str, str]:
+    with localcontext() as ctx:
+        ctx.prec = 60
+        rate = (Decimal(to_rate) / Decimal(from_rate)).quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN)
+        result = (Decimal(amount) * Decimal(to_rate) / Decimal(from_rate)).quantize(
+            Decimal(&quot;0.01&quot;), rounding=ROUND_HALF_EVEN
+        )
+    return f&quot;{rate:.6f}&quot;, f&quot;{result:.2f}&quot;
+
+
+def test_convert_without_a_date_reports_the_latest_stored_date(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;2999-12-30&quot;, {&quot;ZZA&quot;: &quot;5&quot;, &quot;ZZB&quot;: &quot;11&quot;})
+    _seed(db, &quot;2999-12-31&quot;, {&quot;ZZA&quot;: &quot;3&quot;, &quot;ZZB&quot;: &quot;7&quot;})
+
+    response = client.get(ROUTE, params={&quot;from&quot;: &quot;ZZA&quot;, &quot;to&quot;: &quot;ZZB&quot;, &quot;amount&quot;: &quot;10.05&quot;})
+
+    assert response.status_code == 200
+    body = response.json()
+    rate, result = _expected(&quot;10.05&quot;, &quot;3&quot;, &quot;7&quot;)
+    assert body == {
+        &quot;date&quot;: &quot;2999-12-31&quot;,
+        &quot;from&quot;: &quot;ZZA&quot;,
+        &quot;to&quot;: &quot;ZZB&quot;,
+        &quot;amount&quot;: &quot;10.05&quot;,
+        &quot;rate&quot;: rate,
+        &quot;result&quot;: result,
+    }
+
+
+def test_convert_without_a_date_takes_the_rate_from_the_latest_date_only(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;2999-11-01&quot;, {&quot;ZZA&quot;: &quot;5&quot;, &quot;ZZB&quot;: &quot;11&quot;})
+    _seed(db, &quot;2999-11-02&quot;, {&quot;ZZA&quot;: &quot;3&quot;, &quot;ZZB&quot;: &quot;7&quot;})
+
+    body = client.get(ROUTE, params={&quot;from&quot;: &quot;ZZA&quot;, &quot;to&quot;: &quot;ZZB&quot;, &quot;amount&quot;: &quot;1&quot;}).json()
+
+    assert body[&quot;date&quot;] == &quot;2999-11-02&quot;
+    assert body[&quot;rate&quot;] == f&quot;{Decimal(&#x27;7&#x27;) / Decimal(&#x27;3&#x27;):.6f}&quot;
+
+
+def test_convert_from_eur_without_a_date_uses_an_implicit_rate_of_one(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;2999-12-31&quot;, {&quot;ZZB&quot;: &quot;7.3&quot;})
+
+    response = client.get(ROUTE, params={&quot;from&quot;: &quot;EUR&quot;, &quot;to&quot;: &quot;ZZB&quot;, &quot;amount&quot;: &quot;100&quot;})
+
+    assert response.status_code == 200
+    body = response.json()
+    rate, result = _expected(&quot;100&quot;, &quot;1&quot;, &quot;7.3&quot;)
+    assert body[&quot;date&quot;] == &quot;2999-12-31&quot;
+    assert body[&quot;rate&quot;] == rate
+    assert body[&quot;result&quot;] == result
+
+
+def test_convert_without_a_date_answers_404_when_a_currency_lacks_a_rate_on_the_latest_date(
+    db: Database, client: TestClient
+) -&gt; None:
+    _seed(db, &quot;2999-10-01&quot;, {&quot;ZZA&quot;: &quot;2&quot;, &quot;ZZB&quot;: &quot;4&quot;})
+    _seed(db, &quot;2999-10-02&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+
+    response = client.get(ROUTE, params={&quot;from&quot;: &quot;ZZA&quot;, &quot;to&quot;: &quot;ZZB&quot;, &quot;amount&quot;: &quot;1&quot;})
+
+    assert response.status_code == 404
+
+
+def test_convert_without_a_date_sees_a_publication_stored_after_an_earlier_request(
+    db: Database, client: TestClient
+) -&gt; None:
+    _seed(db, &quot;2999-09-01&quot;, {&quot;ZZA&quot;: &quot;2&quot;, &quot;ZZB&quot;: &quot;4&quot;})
+    first = client.get(ROUTE, params={&quot;from&quot;: &quot;ZZA&quot;, &quot;to&quot;: &quot;ZZB&quot;, &quot;amount&quot;: &quot;1&quot;}).json()
+
+    _seed(db, &quot;2999-09-02&quot;, {&quot;ZZA&quot;: &quot;2&quot;, &quot;ZZB&quot;: &quot;8&quot;})
+    second = client.get(ROUTE, params={&quot;from&quot;: &quot;ZZA&quot;, &quot;to&quot;: &quot;ZZB&quot;, &quot;amount&quot;: &quot;1&quot;}).json()
+
+    assert first[&quot;date&quot;] == &quot;2999-09-01&quot;
+    assert second[&quot;date&quot;] == &quot;2999-09-02&quot;
+    assert second[&quot;rate&quot;] == &quot;4.000000&quot;
+
+
+@pytest.mark.parametrize(&quot;params&quot;, [
+    {&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;},
+    {&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;abc&quot;},
+])
+def test_convert_without_a_date_still_validates_the_amount(db: Database, client: TestClient, params: dict[str, str]) -&gt; None:
+    _seed(db, &quot;2999-08-31&quot;, {&quot;USD&quot;: &quot;1.1&quot;, &quot;GBP&quot;: &quot;0.9&quot;})
+
+    assert client.get(ROUTE, params=params).status_code == 422
+</pre></article>
+</main>
+</body>
+</html>

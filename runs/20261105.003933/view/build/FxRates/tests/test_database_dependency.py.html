@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_database_dependency.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_database_dependency.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_database_dependency.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;The per-request database dependency: opened per request, closed after, nothing cached.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app_server.dependencies import DatabaseDep, get_database
+from persistence import Database, initialize_database
+
+
+def _probe_app() -&gt; FastAPI:
+    app = FastAPI()
+
+    @app.get(&quot;/count&quot;)
+    def count(db: DatabaseDep) -&gt; dict:
+        return {&quot;count&quot;: len(db.rates.list_all())}
+
+    return app
+
+
+def test_get_database_yields_an_open_store(database_env: Callable[..., None], tmp_path: Path) -&gt; None:
+    database_env(path=str(tmp_path / &quot;app.db&quot;))
+    initialize_database(str(tmp_path / &quot;app.db&quot;)).close()
+
+    generator = get_database()
+    database = next(generator)
+    try:
+        assert isinstance(database, Database)
+        assert database.rates.list_all() == []
+    finally:
+        generator.close()
+
+
+def test_request_reads_the_store_configured_at_call_time(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    store = tmp_path / &quot;first.db&quot;
+    database_env(path=str(store))
+    initialize_database(str(store)).close()
+
+    client = TestClient(_probe_app())
+    assert client.get(&quot;/count&quot;).json() == {&quot;count&quot;: 0}
+
+
+def test_later_load_is_visible_to_the_next_request(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    store = str(tmp_path / &quot;app.db&quot;)
+    database_env(path=store)
+    initialize_database(store).close()
+    client = TestClient(_probe_app())
+    assert client.get(&quot;/count&quot;).json() == {&quot;count&quot;: 0}
+
+    writer = initialize_database(store)
+    try:
+        writer.rates.replace_rate(date=&quot;2025-01-02&quot;, currency=&quot;USD&quot;, rate=&quot;1.0345&quot;)
+    finally:
+        writer.close()
+
+    assert client.get(&quot;/count&quot;).json() == {&quot;count&quot;: 1}
+
+
+def test_dependency_can_be_replaced_with_an_override(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    app = _probe_app()
+    store = str(tmp_path / &quot;unused.db&quot;)
+    database_env(path=store)
+    initialize_database(store).close()
+    sentinel: list[object] = []
+
+    def override():
+        sentinel.append(True)
+        yield from get_database()
+
+    app.dependency_overrides[get_database] = override
+
+    assert TestClient(app).get(&quot;/count&quot;).json() == {&quot;count&quot;: 0}
+    assert sentinel == [True]
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-ConvertLatest.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-ConvertLatest.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-ConvertLatest.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 37ea3347-1f09-4dfb-a48f-23646ee791f9 drydock_core_id: 37ea3347-1f09-4dfb-a48f-23646ee791f9</p>
+<hr>
+<h1>FEATURE: Convert Latest</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Convert an amount on the latest publication date when the request carries no date.</td></tr><tr><td>Depends On</td><td>FEATURE-Convert.md, FEATURE-EurBase.md</td></tr><tr><td>Consumes</td><td>GET /convert</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>When <code>GET /convert</code> is called without <code>date</code>, the conversion uses the latest publication date stored. The response <code>date</code> field carries that date. The rate, the result, the rounding and the error statuses are those of <code>FEATURE-Convert.md</code>.</p>
+<h2>Behavior</h2>
+<ul><li>No <code>date</code> parameter: the effective date is the latest stored publication date.</li><li>The <code>date</code> field in the body is that latest date.</li><li>When the store holds no rates, the response is 404.</li><li>A non-EUR currency with no rate on the latest date gives 404.</li><li>A missing required parameter or a malformed <code>amount</code> still gives 422.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-EurBase.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC convert-latest-uses-latest-date ===<br>Intent: Without a date, /convert reports the latest stored publication date and computes rate and result from that date&#x27;s stored rates; the far-future fixture date makes it the latest, and the expectation is derived from the seeded inputs with Decimal.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from decimal import Decimal, ROUND_HALF_EVEN from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>latest = &quot;2999-12-31&quot; earlier = &quot;2999-12-30&quot; from_code = &quot;ZZA&quot; to_code = &quot;ZZB&quot; from_rate = &quot;3&quot; to_rate = &quot;7&quot; amount = &quot;10.05&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=earlier, currency=from_code, rate=&quot;5&quot;) db.rates.replace_rate(date=earlier, currency=to_code, rate=&quot;11&quot;) db.rates.replace_rate(date=latest, currency=from_code, rate=from_rate) db.rates.replace_rate(date=latest, currency=to_code, rate=to_rate)</p>
+<p>client = web_client() response = client.get(&quot;/convert&quot;, params={&quot;from&quot;: from_code, &quot;to&quot;: to_code, &quot;amount&quot;: amount}) assert response.status_code == 200 body = response.json()</p>
+<p>exact = Decimal(to_rate) / Decimal(from_rate) rate = exact.quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN) result = (Decimal(amount) * Decimal(to_rate) / Decimal(from_rate)).quantize( Decimal(&quot;0.01&quot;), rounding=ROUND_HALF_EVEN ) assert body[&quot;date&quot;] == latest assert body[&quot;from&quot;] == from_code assert body[&quot;to&quot;] == to_code assert body[&quot;amount&quot;] == amount assert body[&quot;rate&quot;] == f&quot;{rate:.6f}&quot; assert body[&quot;result&quot;] == f&quot;{result:.2f}&quot; === END AC convert-latest-uses-latest-date ===</p>
+<p>=== AC convert-latest-eur-leg ===<br>Intent: Converting from EUR without a date uses the implicit rate 1 on the latest publication date; the expectation is derived from the seeded rate with Decimal.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from decimal import Decimal, ROUND_HALF_EVEN from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>latest = &quot;2999-12-31&quot; to_code = &quot;ZZB&quot; to_rate = &quot;7.3&quot; amount = &quot;100&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=latest, currency=to_code, rate=to_rate)</p>
+<p>client = web_client() response = client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;EUR&quot;, &quot;to&quot;: to_code, &quot;amount&quot;: amount}) assert response.status_code == 200 body = response.json()</p>
+<p>rate = (Decimal(to_rate) / Decimal(1)).quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN) result = (Decimal(amount) * Decimal(to_rate)).quantize(Decimal(&quot;0.01&quot;), rounding=ROUND_HALF_EVEN) assert body[&quot;date&quot;] == latest assert body[&quot;rate&quot;] == f&quot;{rate:.6f}&quot; assert body[&quot;result&quot;] == f&quot;{result:.2f}&quot; === END AC convert-latest-eur-leg ===</p>
+<p>=== AC convert-latest-validation ===<br>Intent: Omitting the date does not relax parameter validation: a missing amount and a malformed amount both give 422.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() missing = client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;}) assert missing.status_code == 422 malformed = client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;abc&quot;}) assert malformed.status_code == 422 === END AC convert-latest-validation ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Never use floating point; compute with <code>decimal</code> and round half to even only at the output boundary.</li><li>The empty-store 404 is covered by the project&#x27;s own pytest suite against an isolated initialized store, never by deleting data from the configured working database.</li><li>Do not hardcode a date or a rate; the latest date comes from the store.</li></ul></article>
+</main>
+</body>
+</html>

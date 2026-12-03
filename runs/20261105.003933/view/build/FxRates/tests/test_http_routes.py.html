@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_http_routes.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_http_routes.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_http_routes.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;HTTP routes: GET /health, /currencies, /stats, and /history/{code}.
+
+Each test uses its own store under ``tmp_path``. Rates are seeded through the repository and the
+responses are read back as parsed JSON with their status codes.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app_server.testing import web_client
+from fxrates_app.config import database_dsn
+from persistence import Database, initialize_database
+
+
+@pytest.fixture
+def db(database_env: Callable[..., None], tmp_path: Path) -&gt; Iterator[Database]:
+    database_env(path=str(tmp_path / &quot;routes.db&quot;))
+    database = initialize_database(database_dsn())
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+@pytest.fixture
+def client(db: Database) -&gt; TestClient:
+    return web_client()
+
+
+def _seed(db: Database, currency: str, points: list[tuple[str, str]]) -&gt; None:
+    for day, rate in points:
+        db.rates.replace_rate(date=day, currency=currency, rate=rate)
+
+
+# --- GET /health -----------------------------------------------------------------------------
+
+
+def test_health_answers_ok_with_only_the_status_key(client: TestClient) -&gt; None:
+    response = client.get(&quot;/health&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {&quot;status&quot;: &quot;ok&quot;}
+
+
+def test_health_answers_without_opening_the_store(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    missing = tmp_path / &quot;missing&quot; / &quot;app.db&quot;
+    database_env(path=str(missing))
+
+    response = web_client().get(&quot;/health&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {&quot;status&quot;: &quot;ok&quot;}
+    assert not missing.parent.exists()
+
+
+# --- GET /currencies -------------------------------------------------------------------------
+
+
+def test_currencies_lists_each_stored_currency_once_in_ascending_order(
+    db: Database, client: TestClient
+) -&gt; None:
+    _seed(db, &quot;ZZB&quot;, [(&quot;2999-07-01&quot;, &quot;2.5&quot;)])
+    _seed(db, &quot;ZZA&quot;, [(&quot;2999-07-01&quot;, &quot;1.5&quot;), (&quot;2999-07-02&quot;, &quot;1.6&quot;)])
+
+    response = client.get(&quot;/currencies&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {&quot;base&quot;: &quot;EUR&quot;, &quot;currencies&quot;: [&quot;ZZA&quot;, &quot;ZZB&quot;]}
+
+
+def test_currencies_on_an_empty_store_is_an_empty_list_with_base_eur(client: TestClient) -&gt; None:
+    response = client.get(&quot;/currencies&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {&quot;base&quot;: &quot;EUR&quot;, &quot;currencies&quot;: []}
+
+
+def test_currencies_omits_eur_unless_it_has_a_stored_rate(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;USD&quot;, [(&quot;2999-07-01&quot;, &quot;1.1&quot;)])
+
+    assert client.get(&quot;/currencies&quot;).json()[&quot;currencies&quot;] == [&quot;USD&quot;]
+
+
+# --- GET /stats ------------------------------------------------------------------------------
+
+
+def test_stats_on_an_empty_store_reports_zero_counts_and_null_bounds(client: TestClient) -&gt; None:
+    response = client.get(&quot;/stats&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {&quot;dates&quot;: 0, &quot;rates&quot;: 0, &quot;first&quot;: None, &quot;last&quot;: None}
+
+
+def test_stats_counts_rows_and_distinct_dates_with_bounds(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;ZZA&quot;, [(&quot;2999-09-01&quot;, &quot;1.5&quot;), (&quot;2999-09-02&quot;, &quot;1.75&quot;)])
+    _seed(db, &quot;ZZB&quot;, [(&quot;2999-09-01&quot;, &quot;2.5&quot;)])
+
+    response = client.get(&quot;/stats&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {&quot;dates&quot;: 2, &quot;rates&quot;: 3, &quot;first&quot;: &quot;2999-09-01&quot;, &quot;last&quot;: &quot;2999-09-02&quot;}
+
+
+def test_stats_reflects_a_rate_stored_after_an_earlier_request(db: Database, client: TestClient) -&gt; None:
+    assert client.get(&quot;/stats&quot;).json()[&quot;rates&quot;] == 0
+
+    _seed(db, &quot;ZZA&quot;, [(&quot;2999-09-03&quot;, &quot;1.5&quot;)])
+
+    assert client.get(&quot;/stats&quot;).json() == {&quot;dates&quot;: 1, &quot;rates&quot;: 1, &quot;first&quot;: &quot;2999-09-03&quot;, &quot;last&quot;: &quot;2999-09-03&quot;}
+
+
+# --- GET /history/{code} ---------------------------------------------------------------------
+
+
+def test_history_lists_points_ascending_with_min_max_by_value_as_stored_text(
+    db: Database, client: TestClient
+) -&gt; None:
+    seeded = [(&quot;2999-03-01&quot;, &quot;9.5&quot;), (&quot;2999-03-02&quot;, &quot;1.2&quot;), (&quot;2999-03-03&quot;, &quot;1.10&quot;), (&quot;2999-03-05&quot;, &quot;10.25&quot;)]
+    _seed(db, &quot;ZZH&quot;, seeded)
+
+    response = client.get(&quot;/history/ZZH&quot;)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;currency&quot;] == &quot;ZZH&quot;
+    assert body[&quot;base&quot;] == &quot;EUR&quot;
+    assert body[&quot;count&quot;] == 4
+    assert body[&quot;min&quot;] == &quot;1.10&quot;
+    assert body[&quot;max&quot;] == &quot;10.25&quot;
+    assert body[&quot;points&quot;] == [{&quot;date&quot;: d, &quot;rate&quot;: r} for d, r in seeded]
+
+
+def test_history_mean_is_exact_and_written_with_six_decimals(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;ZZK&quot;, [(&quot;2999-06-01&quot;, &quot;1.5&quot;), (&quot;2999-06-02&quot;, &quot;2.25&quot;)])
+
+    body = client.get(&quot;/history/ZZK&quot;).json()
+
+    assert body[&quot;mean&quot;] == &quot;1.875000&quot;
+
+
+def test_history_mean_rounds_a_tie_half_to_even_upward(db: Database, client: TestClient) -&gt; None:
+    # (1.000001 + 1.000002) / 2 = 1.0000015; the sixth decimal 1 is odd, so the tie rounds to 2.
+    _seed(db, &quot;ZZJ&quot;, [(&quot;2999-05-01&quot;, &quot;1.000001&quot;), (&quot;2999-05-02&quot;, &quot;1.000002&quot;)])
+
+    assert client.get(&quot;/history/ZZJ&quot;).json()[&quot;mean&quot;] == &quot;1.000002&quot;
+
+
+def test_history_mean_rounds_a_tie_half_to_even_downward(db: Database, client: TestClient) -&gt; None:
+    # (1.000000 + 1.000001) / 2 = 1.0000005; the sixth decimal 0 is even, so the tie rounds to 0.
+    _seed(db, &quot;ZZL&quot;, [(&quot;2999-05-03&quot;, &quot;1.000000&quot;), (&quot;2999-05-04&quot;, &quot;1.000001&quot;)])
+
+    assert client.get(&quot;/history/ZZL&quot;).json()[&quot;mean&quot;] == &quot;1.000000&quot;
+
+
+def test_history_start_and_end_are_inclusive_and_each_can_be_given_alone(
+    db: Database, client: TestClient
+) -&gt; None:
+    seeded = [(&quot;2999-04-01&quot;, &quot;2.1&quot;), (&quot;2999-04-02&quot;, &quot;2.2&quot;), (&quot;2999-04-03&quot;, &quot;2.3&quot;), (&quot;2999-04-04&quot;, &quot;2.4&quot;)]
+    _seed(db, &quot;ZZI&quot;, seeded)
+
+    both = client.get(&quot;/history/ZZI&quot;, params={&quot;start&quot;: &quot;2999-04-02&quot;, &quot;end&quot;: &quot;2999-04-03&quot;}).json()
+    from_start = client.get(&quot;/history/ZZI&quot;, params={&quot;start&quot;: &quot;2999-04-02&quot;}).json()
+    to_end = client.get(&quot;/history/ZZI&quot;, params={&quot;end&quot;: &quot;2999-04-03&quot;}).json()
+
+    assert [p[&quot;date&quot;] for p in both[&quot;points&quot;]] == [&quot;2999-04-02&quot;, &quot;2999-04-03&quot;]
+    assert both[&quot;count&quot;] == 2
+    assert [p[&quot;date&quot;] for p in from_start[&quot;points&quot;]] == [&quot;2999-04-02&quot;, &quot;2999-04-03&quot;, &quot;2999-04-04&quot;]
+    assert [p[&quot;date&quot;] for p in to_end[&quot;points&quot;]] == [&quot;2999-04-01&quot;, &quot;2999-04-02&quot;, &quot;2999-04-03&quot;]
+
+
+def test_history_of_a_currency_with_no_stored_rate_is_404(client: TestClient) -&gt; None:
+    assert client.get(&quot;/history/QQQ&quot;).status_code == 404
+
+
+def test_history_of_a_currency_with_no_stored_rate_is_404_even_with_bounds(client: TestClient) -&gt; None:
+    response = client.get(&quot;/history/QQQ&quot;, params={&quot;start&quot;: &quot;2999-01-01&quot;, &quot;end&quot;: &quot;2999-12-31&quot;})
+
+    assert response.status_code == 404
+
+
+def test_history_of_eur_is_404_because_eur_has_no_stored_rows(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;USD&quot;, [(&quot;2999-07-01&quot;, &quot;1.1&quot;)])
+
+    assert client.get(&quot;/history/EUR&quot;).status_code == 404
+
+
+def test_history_of_a_known_currency_outside_the_period_is_200_with_empty_summary(
+    db: Database, client: TestClient
+) -&gt; None:
+    _seed(db, &quot;ZZN&quot;, [(&quot;2999-02-01&quot;, &quot;3.5&quot;)])
+
+    response = client.get(&quot;/history/ZZN&quot;, params={&quot;start&quot;: &quot;2999-12-01&quot;})
+
+    assert response.status_code == 200
+    assert response.json()[&quot;count&quot;] == 0
+    assert response.json()[&quot;points&quot;] == []
+
+
+def test_history_with_start_after_end_is_200_with_empty_summary(db: Database, client: TestClient) -&gt; None:
+    _seed(db, &quot;ZZO&quot;, [(&quot;2999-07-12&quot;, &quot;6.5&quot;), (&quot;2999-07-15&quot;, &quot;6.6&quot;)])
+
+    response = client.get(&quot;/history/ZZO&quot;, params={&quot;start&quot;: &quot;2999-07-20&quot;, &quot;end&quot;: &quot;2999-07-10&quot;})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        &quot;currency&quot;: &quot;ZZO&quot;,
+        &quot;base&quot;: &quot;EUR&quot;,
+        &quot;count&quot;: 0,
+        &quot;min&quot;: None,
+        &quot;max&quot;: None,
+        &quot;mean&quot;: None,
+        &quot;points&quot;: [],
+    }
+
+
+# --- GET /rates/{date} -----------------------------------------------------------------------
+
+
+def test_rates_on_a_published_date_returns_every_stored_rate_as_exact_text(
+    db: Database, client: TestClient
+) -&gt; None:
+    stored = {&quot;ZZA&quot;: &quot;0.943&quot;, &quot;ZZB&quot;: &quot;161.5&quot;, &quot;ZZC&quot;: &quot;1.0393&quot;}
+    for code, text in stored.items():
+        db.rates.replace_rate(date=&quot;2997-03-14&quot;, currency=code, rate=text)
+
+    response = client.get(&quot;/rates/2997-03-14&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        &quot;date&quot;: &quot;2997-03-14&quot;,
+        &quot;requested&quot;: &quot;2997-03-14&quot;,
+        &quot;base&quot;: &quot;EUR&quot;,
+        &quot;rates&quot;: stored,
+    }
+
+
+def test_rates_on_a_non_publication_date_answers_with_the_latest_earlier_publication(
+    db: Database, client: TestClient
+) -&gt; None:
+    _seed_rate(db, &quot;2997-03-10&quot;, &quot;ZZA&quot;, &quot;1.1&quot;)
+    _seed_rate(db, &quot;2997-03-14&quot;, &quot;ZZA&quot;, &quot;1.2&quot;)
+    _seed_rate(db, &quot;2997-03-14&quot;, &quot;ZZB&quot;, &quot;2.2&quot;)
+
+    response = client.get(&quot;/rates/2997-03-16&quot;)
+
+    assert response.status_code == 200
+    assert response.json() == {
+        &quot;date&quot;: &quot;2997-03-14&quot;,
+        &quot;requested&quot;: &quot;2997-03-16&quot;,
+        &quot;base&quot;: &quot;EUR&quot;,
+        &quot;rates&quot;: {&quot;ZZA&quot;: &quot;1.2&quot;, &quot;ZZB&quot;: &quot;2.2&quot;},
+    }
+
+
+def test_rates_before_every_publication_is_404(db: Database, client: TestClient) -&gt; None:
+    _seed_rate(db, &quot;2997-03-14&quot;, &quot;ZZA&quot;, &quot;1.1&quot;)
+
+    assert client.get(&quot;/rates/1900-01-01&quot;).status_code == 404
+
+
+def test_rates_on_an_empty_store_is_404(client: TestClient) -&gt; None:
+    assert client.get(&quot;/rates/2997-03-14&quot;).status_code == 404
+
+
+@pytest.mark.parametrize(&quot;bad&quot;, [&quot;2025-13-01&quot;, &quot;2025-02-30&quot;, &quot;not-a-date&quot;, &quot;2025-1-5&quot;])
+def test_rates_malformed_or_impossible_date_is_422(db: Database, client: TestClient, bad: str) -&gt; None:
+    _seed_rate(db, &quot;2997-03-14&quot;, &quot;ZZA&quot;, &quot;1.1&quot;)
+
+    assert client.get(f&quot;/rates/{bad}&quot;).status_code == 422
+
+
+def test_rates_sees_a_rate_stored_after_an_earlier_request(db: Database, client: TestClient) -&gt; None:
+    _seed_rate(db, &quot;2997-04-02&quot;, &quot;ZZA&quot;, &quot;1.5&quot;)
+    assert client.get(&quot;/rates/2997-04-02&quot;).json()[&quot;rates&quot;] == {&quot;ZZA&quot;: &quot;1.5&quot;}
+
+    _seed_rate(db, &quot;2997-04-02&quot;, &quot;ZZB&quot;, &quot;2.5&quot;)
+
+    assert client.get(&quot;/rates/2997-04-02&quot;).json()[&quot;rates&quot;] == {&quot;ZZA&quot;: &quot;1.5&quot;, &quot;ZZB&quot;: &quot;2.5&quot;}
+
+
+def _seed_rate(db: Database, day: str, currency: str, rate: str) -&gt; None:
+    db.rates.replace_rate(date=day, currency=currency, rate=rate)
+
+
+@pytest.mark.parametrize(
+    &quot;params&quot;,
+    [{&quot;start&quot;: &quot;2025-01-31-x&quot;}, {&quot;end&quot;: &quot;not-a-date&quot;}, {&quot;start&quot;: &quot;2025-02-30&quot;}],
+)
+def test_history_malformed_or_impossible_bounds_are_rejected_with_422(
+    client: TestClient, params: dict[str, str]
+) -&gt; None:
+    assert client.get(&quot;/history/USD&quot;, params=params).status_code == 422
+</pre></article>
+</main>
+</body>
+</html>

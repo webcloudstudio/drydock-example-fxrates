@@ -1,0 +1,919 @@
+=== BEGIN ARTIFACT FEATURE-EffectiveDate.md ===
+# FEATURE: Effective Date
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Resolve a requested date to the latest publication date on or before it, computed from rows read through the repository. |
+| Depends On | FEATURE-WebServer.md, DATABASE.md |
+| Provides | rates.effective_date |
+| Consumes | rates.list_all, rates.list_by_date |
+
+## Questions
+
+- None.
+
+## Purpose
+
+The ECB publishes on working days only. A request for date `D` uses the latest stored publication date on or before `D`. This feature provides the one function every date-based route and the conversion logic share, so the rule exists in one place.
+
+## Interface
+
+- Module: `fxrates_app/effective.py`.
+- `effective_date(db, requested)` returns the latest stored publication date that is less than or equal to `requested`, as an ISO `YYYY-MM-DD` string, or `None` when no such date exists.
+- `effective_date(db, None)` applies no upper bound and returns the latest stored publication date, or `None` when the store is empty.
+- ISO dates compare correctly as strings. The caller maps `None` to HTTP 404.
+
+## Behavior
+
+- Dates come from rows read through `db.rates.list_all()`. No other store access is used, and no SQL is written.
+- Nothing is cached between calls. A rate loaded after one call is visible to the next.
+- The function performs no validation of `requested`. Route-level validators own the 422 rule.
+
+## Database Interface
+
+- `FEATURE-RATE-002` — read: list every stored rate - supplies: — - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC effective-date-on-or-before ===
+Intent: A requested date resolves to the latest stored publication on or before it; the fixture has a gap between two publications so a weekend-style request falls back, an exact hit returns itself, and a later request returns the newest.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.effective import effective_date
+
+first = "2998-06-03"
+second = "2998-06-05"
+in_gap = "2998-06-04"
+after_all = "2998-06-30"
+
+with db_session() as db:
+    db.rates.replace_rate(date=first, currency="ZZA", rate="1.5")
+    db.rates.replace_rate(date=second, currency="ZZA", rate="1.6")
+
+    assert effective_date(db, first) == first
+    assert effective_date(db, in_gap) == first
+    assert effective_date(db, second) == second
+    assert effective_date(db, after_all) == second
+=== END AC effective-date-on-or-before ===
+
+=== AC effective-date-none-before ===
+Intent: A requested date earlier than every stored publication resolves to None, which callers map to 404.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.effective import effective_date
+
+with db_session() as db:
+    db.rates.replace_rate(date="2998-06-03", currency="ZZA", rate="1.5")
+    assert effective_date(db, "1900-01-01") is None
+=== END AC effective-date-none-before ===
+
+=== AC effective-date-latest ===
+Intent: With no upper bound the function returns the maximum stored date, derived here from the rows list_all returns, after a newer publication is added.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.effective import effective_date
+
+def field(row, name):
+    return row[name] if isinstance(row, dict) else getattr(row, name)
+
+newest = "2998-07-01"
+
+with db_session() as db:
+    db.rates.replace_rate(date="2998-06-03", currency="ZZA", rate="1.5")
+    db.rates.replace_rate(date=newest, currency="ZZA", rate="1.7")
+
+    dates = [field(r, "date") for r in db.rates.list_all()]
+    assert effective_date(db, None) == max(dates)
+    assert effective_date(db, None) == newest
+=== END AC effective-date-latest ===
+
+=== AC effective-date-sees-new-load ===
+Intent: The function reads the repository on every call, so a publication stored after an earlier call is visible to the next call.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.effective import effective_date
+
+older = "2998-08-01"
+newer = "2998-08-04"
+request = "2998-08-09"
+
+with db_session() as db:
+    db.rates.replace_rate(date=older, currency="ZZA", rate="1.5")
+    assert effective_date(db, request) == older
+    db.rates.replace_rate(date=newer, currency="ZZA", rate="1.6")
+    assert effective_date(db, request) == newer
+=== END AC effective-date-sees-new-load ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Reach the store only through `db.rates.<operation>(...)`; write no SQL and open no driver.
+- Do not cache dates between calls.
+- Do not hardcode a date or a count; every value comes from a query.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-RatesByDate.md ===
+# FEATURE: Rates By Date
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Return every rate on the effective publication date for a requested date at GET /rates/{date}. |
+| Depends On | FEATURE-EffectiveDate.md, FEATURE-WebServer.md, DATABASE.md |
+| Provides | GET /rates/{date} |
+| Consumes | rates.effective_date, rates.list_by_date, app_server.validation |
+
+## Questions
+
+- None.
+
+## Purpose
+
+Serve the euro reference rates published on a date. A request for a date the ECB did not publish on, such as a weekend, answers with the latest earlier publication.
+
+## Routes
+
+| Route | Success | Errors |
+|-------|---------|--------|
+| `GET /rates/{date}` | 200 JSON body | 404 when no publication exists on or before the date; 422 when the path date is malformed or not a real calendar date |
+
+Success body:
+
+```text
+{"date": <effective date>, "requested": <requested date>, "base": "EUR", "rates": {<code>: <stored rate text>, ...}}
+```
+
+## Behavior
+
+- The path date is validated by the shared `app_server.validation` ISO date type. `2025-13-01` and `2025-02-30` both give 422.
+- The effective date comes from `rates.effective_date(db, requested)`. `None` gives 404.
+- `rates` holds every currency with a rate on the effective date, read through `db.rates.list_by_date(date=effective)`. Each value is the stored text as a JSON string and is never converted through a float.
+- `requested` echoes the path date.
+- The router is registered so that a literal `/rates/latest` route can be added ahead of this parameterized route.
+- Each request opens the store afresh. Nothing is cached.
+
+## Database Interface
+
+- `FEATURE-RATE-003` — read: list the rates published on a date - supplies: `date` - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC rates-by-date-exact ===
+Intent: A request for a published date returns that date as both effective and requested, with every stored rate as the exact stored text; the fixture rates carry trailing digits that a float conversion would alter.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2997-03-14"
+stored = {"ZZA": "0.943", "ZZB": "161.5", "ZZC": "1.0393"}
+route = "/rates/{date}"
+
+with db_session() as db:
+    for code, text in stored.items():
+        db.rates.replace_rate(date=published, currency=code, rate=text)
+
+    client = web_client()
+    response = client.get(route.format(date=published))
+    assert response.status_code == 200
+    body = response.json()
+    assert body == {
+        "date": published,
+        "requested": published,
+        "base": "EUR",
+        "rates": stored,
+    }
+=== END AC rates-by-date-exact ===
+
+=== AC rates-by-date-fallback ===
+Intent: A request for a date without a publication answers with the latest earlier publication while echoing the requested date; the earlier of two publications must not be chosen.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+older = "2997-03-10"
+newer = "2997-03-14"
+requested = "2997-03-16"
+older_rates = {"ZZA": "1.1"}
+newer_rates = {"ZZA": "1.2", "ZZB": "2.2"}
+route = "/rates/{date}"
+
+with db_session() as db:
+    for code, text in older_rates.items():
+        db.rates.replace_rate(date=older, currency=code, rate=text)
+    for code, text in newer_rates.items():
+        db.rates.replace_rate(date=newer, currency=code, rate=text)
+
+    client = web_client()
+    response = client.get(route.format(date=requested))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["date"] == newer
+    assert body["requested"] == requested
+    assert body["base"] == "EUR"
+    assert body["rates"] == newer_rates
+=== END AC rates-by-date-fallback ===
+
+=== AC rates-by-date-no-publication ===
+Intent: A date before every stored publication answers 404, which is the status for no publication on or before the date.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+route = "/rates/{date}"
+
+with db_session() as db:
+    db.rates.replace_rate(date="2997-03-14", currency="ZZA", rate="1.1")
+    client = web_client()
+    response = client.get(route.format(date="1900-01-01"))
+    assert response.status_code == 404
+=== END AC rates-by-date-no-publication ===
+
+=== AC rates-by-date-invalid-date ===
+Intent: A malformed date, a month out of range, and a well-formed date that is not a real calendar day each answer 422, never 404 or 200.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+route = "/rates/{date}"
+bad_dates = ["2025-13-01", "2025-02-30", "not-a-date", "2025-1-5"]
+
+with db_session() as db:
+    db.rates.replace_rate(date="2997-03-14", currency="ZZA", rate="1.1")
+    client = web_client()
+    for bad in bad_dates:
+        response = client.get(route.format(date=bad))
+        assert response.status_code == 422, bad
+=== END AC rates-by-date-invalid-date ===
+
+=== AC rates-by-date-sees-new-rows ===
+Intent: A rate stored after an earlier request is visible to the next request, since the route holds no cache.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2997-04-02"
+route = "/rates/{date}"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="1.5")
+    client = web_client()
+    first = client.get(route.format(date=published))
+    assert first.status_code == 200
+    assert first.json()["rates"] == {"ZZA": "1.5"}
+
+    db.rates.replace_rate(date=published, currency="ZZB", rate="2.5")
+    second = client.get(route.format(date=published))
+    assert second.status_code == 200
+    assert second.json()["rates"] == {"ZZA": "1.5", "ZZB": "2.5"}
+=== END AC rates-by-date-sees-new-rows ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Rates are returned as the stored text and never converted through a float.
+- Reach the store only through the repository; write no SQL.
+- Do not hardcode a rate, a date, or a count.
+- Do not add the `/rates/latest` route here; the router must leave room for it ahead of `/rates/{date}`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-RatesLatest.md ===
+# FEATURE: Rates Latest
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Return the rates of the latest publication at GET /rates/latest. |
+| Depends On | FEATURE-RatesByDate.md, FEATURE-EffectiveDate.md, DATABASE.md |
+| Provides | GET /rates/latest |
+| Consumes | rates.effective_date, rates.list_by_date, GET /rates/{date} |
+
+## Questions
+
+- None.
+
+## Purpose
+
+Serve the most recent ECB publication without the caller knowing its date.
+
+## Routes
+
+| Route | Success | Errors |
+|-------|---------|--------|
+| `GET /rates/latest` | 200 JSON body | 404 when the store holds no rates |
+
+Success body is the same shape as `GET /rates/{date}` with `"requested": "latest"`:
+
+```text
+{"date": <latest publication date>, "requested": "latest", "base": "EUR", "rates": {<code>: <stored rate text>, ...}}
+```
+
+## Behavior
+
+- The latest date comes from `rates.effective_date(db, None)`. `None` gives 404.
+- The route is registered before `/rates/{date}` so that `latest` is never validated as a date and never yields 422.
+- Rates are read through `db.rates.list_by_date(date=latest)` and returned as stored text.
+- Nothing is cached between requests.
+
+## Database Interface
+
+- `FEATURE-RATE-003` — read: list the rates published on a date - supplies: `date` - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC rates-latest-newest ===
+Intent: The route returns the newest publication with requested set to latest; the expected date is derived from the rows list_all returns, and the fixture adds a newer date than any real publication.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+def field(row, name):
+    return row[name] if isinstance(row, dict) else getattr(row, name)
+
+older = "2996-05-01"
+newer = "2996-05-02"
+older_rates = {"ZZA": "1.1"}
+newer_rates = {"ZZA": "1.2", "ZZB": "9.75"}
+route = "/rates/latest"
+
+with db_session() as db:
+    for code, text in older_rates.items():
+        db.rates.replace_rate(date=older, currency=code, rate=text)
+    for code, text in newer_rates.items():
+        db.rates.replace_rate(date=newer, currency=code, rate=text)
+
+    latest = max(field(r, "date") for r in db.rates.list_all())
+    assert latest == newer
+
+    client = web_client()
+    response = client.get(route)
+    assert response.status_code == 200
+    assert response.json() == {
+        "date": latest,
+        "requested": "latest",
+        "base": "EUR",
+        "rates": newer_rates,
+    }
+=== END AC rates-latest-newest ===
+
+=== AC rates-latest-not-a-date ===
+Intent: The literal latest route is matched ahead of the parameterized date route, so the response is 200 and never the 422 a date validator would give for the word latest.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+route = "/rates/latest"
+
+with db_session() as db:
+    db.rates.replace_rate(date="2996-06-01", currency="ZZA", rate="1.1")
+    client = web_client()
+    response = client.get(route)
+    assert response.status_code != 422
+    assert response.status_code == 200
+=== END AC rates-latest-not-a-date ===
+
+=== AC rates-latest-sees-new-publication ===
+Intent: A publication stored after an earlier request becomes the latest for the next request, since nothing is cached.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+first_date = "2996-07-01"
+second_date = "2996-07-02"
+route = "/rates/latest"
+
+with db_session() as db:
+    db.rates.replace_rate(date=first_date, currency="ZZA", rate="1.1")
+    client = web_client()
+    one = client.get(route)
+    assert one.status_code == 200
+    assert one.json()["date"] == first_date
+
+    db.rates.replace_rate(date=second_date, currency="ZZA", rate="1.2")
+    two = client.get(route)
+    assert two.status_code == 200
+    assert two.json()["date"] == second_date
+=== END AC rates-latest-sees-new-publication ===
+
+=== AC rates-latest-empty-store ===
+Intent: An initialized store holding no rates answers 404 at the latest route; the scratch store is created through the product init command and nothing is loaded.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from drydock_acceptance import database_environment
+from cli.testing import cli_runner
+from app_server.testing import web_client
+
+route = "/rates/latest"
+
+with database_environment(url="empty-latest.db") as root:
+    code, out, err = cli_runner("init")
+    assert code == 0
+    client = web_client()
+    response = client.get(route)
+    assert response.status_code == 404
+=== END AC rates-latest-empty-store ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Register `/rates/latest` before `/rates/{date}`.
+- Rates are returned as stored text and never converted through a float.
+- Do not hardcode a date or a rate; every value comes from a query.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-EurBase.md ===
+# FEATURE: EUR Base
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Provide exact cross-rate computation between any two currencies with EUR as the implicit base of 1. |
+| Depends On | FEATURE-EffectiveDate.md, DATABASE.md |
+| Provides | rates.cross_rate |
+| Consumes | rates.effective_date, rates.list_by_date |
+
+## Questions
+
+- None.
+
+## Purpose
+
+Every stored rate is units of a currency per euro, and EUR itself has the implicit rate 1. The conversion route needs the exact ratio between any two currencies on the effective date. This feature owns that arithmetic so rounding happens only at the output boundary.
+
+## Interface
+
+- Module: `fxrates_app/crossrate.py`.
+- `RateNotFound` is an exception class raised when the rates cannot be determined.
+- `CrossRate` is an immutable record with the fields `date` (effective date string), `from_rate` (Decimal), `to_rate` (Decimal), and `ratio` (Decimal, equal to `to_rate / from_rate`, unrounded).
+- `cross_rate(db, from_code, to_code, date)` returns a `CrossRate`. `date` is a requested date string, or `None` for the latest publication.
+
+## Behavior
+
+- The effective date comes from `rates.effective_date(db, date)`. When it is `None`, raise `RateNotFound`.
+- Rates on the effective date are read through `db.rates.list_by_date(date=effective)` and parsed with `Decimal(stored_text)`. Floating point is never used.
+- `EUR` has the implicit rate `Decimal(1)` and need not be stored. Any other currency with no rate on the effective date raises `RateNotFound`.
+- When `from_code` equals `to_code` the ratio is exactly 1, for EUR and for any currency that has a rate.
+- The ratio is computed with the `decimal` module at a precision high enough that rounding to six decimals and the product with an amount are exact for ECB data. No rounding is applied here; the caller rounds half to even at the output boundary.
+
+## Database Interface
+
+- `FEATURE-RATE-003` — read: list the rates published on a date - supplies: `date` - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC eur-base-ratio ===
+Intent: The ratio is rate(to) divided by rate(from) computed exactly from stored text, and the returned rates and effective date are the ones read from the store; a non-terminating ratio checks the precision to twelve places.
+Requires: executable=python3; scope=test
+
+from decimal import Decimal, localcontext
+from persistence.testing import db_session
+from fxrates_app.crossrate import cross_rate
+
+published = "2995-02-09"
+requested = "2995-02-10"
+stored = {"ZZA": "3", "ZZB": "5.5"}
+
+with db_session() as db:
+    for code, text in stored.items():
+        db.rates.replace_rate(date=published, currency=code, rate=text)
+
+    result = cross_rate(db, "ZZA", "ZZB", requested)
+    assert result.date == published
+    assert isinstance(result.ratio, Decimal)
+    assert result.from_rate == Decimal(stored["ZZA"])
+    assert result.to_rate == Decimal(stored["ZZB"])
+
+    with localcontext() as ctx:
+        ctx.prec = 60
+        want = Decimal(stored["ZZB"]) / Decimal(stored["ZZA"])
+        places = Decimal("1e-12")
+        assert result.ratio.quantize(places) == want.quantize(places)
+=== END AC eur-base-ratio ===
+
+=== AC eur-base-implicit-one ===
+Intent: EUR is the base with an implicit rate of 1 in either direction, so converting from EUR gives the other rate and converting to EUR gives its reciprocal.
+Requires: executable=python3; scope=test
+
+from decimal import Decimal, localcontext
+from persistence.testing import db_session
+from fxrates_app.crossrate import cross_rate
+
+published = "2995-03-09"
+code = "ZZA"
+text = "4"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency=code, rate=text)
+
+    out = cross_rate(db, "EUR", code, published)
+    assert out.from_rate == Decimal(1)
+    assert out.to_rate == Decimal(text)
+    assert out.ratio == Decimal(text) / Decimal(1)
+
+    back = cross_rate(db, code, "EUR", published)
+    assert back.from_rate == Decimal(text)
+    assert back.to_rate == Decimal(1)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        want = Decimal(1) / Decimal(text)
+        places = Decimal("1e-12")
+        assert back.ratio.quantize(places) == want.quantize(places)
+=== END AC eur-base-implicit-one ===
+
+=== AC eur-base-same-currency ===
+Intent: Identical from and to currencies give an exact ratio of 1, both for EUR and for a stored currency.
+Requires: executable=python3; scope=test
+
+from decimal import Decimal
+from persistence.testing import db_session
+from fxrates_app.crossrate import cross_rate
+
+published = "2995-04-09"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="7.123")
+
+    same_stored = cross_rate(db, "ZZA", "ZZA", published)
+    assert same_stored.ratio == Decimal(1)
+
+    same_base = cross_rate(db, "EUR", "EUR", published)
+    assert same_base.ratio == Decimal(1)
+=== END AC eur-base-same-currency ===
+
+=== AC eur-base-not-found ===
+Intent: A non-EUR currency with no rate on the effective date, and a date before every publication, each raise RateNotFound, which the route maps to 404.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.crossrate import cross_rate, RateNotFound
+
+published = "2995-05-09"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="2")
+
+    for from_code, to_code in [("ZZA", "ZZQ"), ("ZZQ", "ZZA"), ("EUR", "ZZQ")]:
+        try:
+            cross_rate(db, from_code, to_code, published)
+        except RateNotFound:
+            pass
+        else:
+            raise AssertionError((from_code, to_code))
+
+    try:
+        cross_rate(db, "ZZA", "EUR", "1900-01-01")
+    except RateNotFound:
+        pass
+    else:
+        raise AssertionError("no publication")
+=== END AC eur-base-not-found ===
+
+=== AC eur-base-latest ===
+Intent: A date of None uses the latest publication, here a newer fixture date whose rates differ from an older date's so the wrong choice would change the ratio.
+Requires: executable=python3; scope=test
+
+from decimal import Decimal
+from persistence.testing import db_session
+from fxrates_app.crossrate import cross_rate
+
+older = "2995-06-01"
+newer = "2995-06-02"
+
+with db_session() as db:
+    db.rates.replace_rate(date=older, currency="ZZA", rate="2")
+    db.rates.replace_rate(date=newer, currency="ZZA", rate="8")
+
+    out = cross_rate(db, "EUR", "ZZA", None)
+    assert out.date == newer
+    assert out.ratio == Decimal("8")
+=== END AC eur-base-latest ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Use the `decimal` module only; never use floating point for rates or ratios.
+- Apply no rounding in this module; rounding belongs to the caller at the output boundary.
+- Reach the store only through `db.rates.<operation>(...)`; write no SQL.
+- Do not hardcode a rate, a date, or a computed value.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Convert.md ===
+# FEATURE: Convert
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Convert an amount between two currencies at GET /convert using exact decimals rounded half to even. |
+| Depends On | FEATURE-EurBase.md, FEATURE-EffectiveDate.md, FEATURE-WebServer.md, DATABASE.md |
+| Provides | GET /convert |
+| Consumes | rates.cross_rate, rates.effective_date, app_server.validation |
+
+## Questions
+
+- None.
+
+## Purpose
+
+Answer "how much of currency B is this amount of currency A" using the ECB rates on the effective date, with exact decimal arithmetic.
+
+## Routes
+
+| Route | Success | Errors |
+|-------|---------|--------|
+| `GET /convert?from=<code>&to=<code>&amount=<amount>[&date=<date>]` | 200 JSON body | 404 no publication on or before the date, or a non-EUR currency with no rate on the effective date; 422 missing required parameter, malformed amount, or malformed date |
+
+Success body:
+
+```text
+{"date": <effective date>, "from": <code>, "to": <code>, "amount": <amount as given>, "rate": <rate>, "result": <result>}
+```
+
+## Behavior
+
+- `from` is bound with a query alias, since `from` is a Python keyword. `from`, `to`, and `amount` are required, so a missing one gives 422 through FastAPI validation.
+- `amount` uses the shared validator matching `[0-9]+(\.[0-9]+)?` as a string. It is echoed exactly as given, as a JSON string.
+- `date` is optional and validated by the shared ISO date type. When it is omitted the latest publication is used; that default is verified by the ConvertLatest feature.
+- The ratio and effective date come from `rates.cross_rate`. `RateNotFound` gives 404.
+- `rate` is `rate(to) / rate(from)` rounded half to even to six decimals and written with exactly six decimals, as a JSON string.
+- `result` is `amount * rate(to) / rate(from)` computed exactly from the stored rates, not from the rounded `rate`, rounded half to even to two decimals and written with exactly two decimals, as a JSON string. An amount of `0` gives `"0.00"` with the same rate as a non-zero amount.
+- Identical `from` and `to` give `rate` `"1.000000"` and a result equal to the amount rounded half to even to two decimals.
+- All arithmetic uses `decimal`. Rounding is applied only to the two output values.
+
+## Programmatic Acceptance
+
+=== AC convert-known-formula ===
+Intent: The rate and result follow the source formula; expectations are derived from the fixture rates with Decimal at high precision, rounding only at the output, and the request date falls after the publication so the effective date differs from the requested one.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-01-09"
+requested = "2994-01-10"
+stored = {"ZZA": "1.0393", "ZZB": "160.99"}
+amount = "100.5"
+route = "/convert"
+
+with db_session() as db:
+    for code, text in stored.items():
+        db.rates.replace_rate(date=published, currency=code, rate=text)
+
+    client = web_client()
+    response = client.get(route, params={"from": "ZZA", "to": "ZZB", "amount": amount, "date": requested})
+    assert response.status_code == 200
+
+    with localcontext() as ctx:
+        ctx.prec = 60
+        ratio = Decimal(stored["ZZB"]) / Decimal(stored["ZZA"])
+        want_rate = ratio.quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
+        exact = Decimal(amount) * Decimal(stored["ZZB"]) / Decimal(stored["ZZA"])
+        want_result = exact.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+
+    assert response.json() == {
+        "date": published,
+        "from": "ZZA",
+        "to": "ZZB",
+        "amount": amount,
+        "rate": f"{want_rate:.6f}",
+        "result": f"{want_result:.2f}",
+    }
+=== END AC convert-known-formula ===
+
+=== AC convert-half-even ===
+Intent: The result rounds half to even at two decimals; with both rates equal to one the result is the amount, and the amounts 0.125 and 0.135 are exact ties that round to different neighbours under half-even and half-up.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-02-09"
+stored = {"ZZA": "1", "ZZB": "1"}
+amounts = ["0.125", "0.135"]
+route = "/convert"
+
+with db_session() as db:
+    for code, text in stored.items():
+        db.rates.replace_rate(date=published, currency=code, rate=text)
+
+    client = web_client()
+    for amount in amounts:
+        response = client.get(route, params={"from": "ZZA", "to": "ZZB", "amount": amount, "date": published})
+        assert response.status_code == 200
+        with localcontext() as ctx:
+            ctx.prec = 60
+            exact = Decimal(amount) * Decimal(stored["ZZB"]) / Decimal(stored["ZZA"])
+            want = exact.quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+        body = response.json()
+        assert body["result"] == f"{want:.2f}"
+        assert body["rate"] == "1.000000"
+        assert body["amount"] == amount
+=== END AC convert-half-even ===
+
+=== AC convert-eur-base ===
+Intent: EUR converts with an implicit rate of one in both directions; the expected rate and result come from the fixture rate with Decimal and half-even rounding.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-03-09"
+stored = "161.77"
+amount = "250.25"
+route = "/convert"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZB", rate=stored)
+    client = web_client()
+
+    out = client.get(route, params={"from": "EUR", "to": "ZZB", "amount": amount, "date": published})
+    assert out.status_code == 200
+    with localcontext() as ctx:
+        ctx.prec = 60
+        to_rate = Decimal(stored) / Decimal(1)
+        want_rate = to_rate.quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
+        want_result = (Decimal(amount) * Decimal(stored) / Decimal(1)).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+    assert out.json()["rate"] == f"{want_rate:.6f}"
+    assert out.json()["result"] == f"{want_result:.2f}"
+    assert out.json()["date"] == published
+
+    back = client.get(route, params={"from": "ZZB", "to": "EUR", "amount": amount, "date": published})
+    assert back.status_code == 200
+    with localcontext() as ctx:
+        ctx.prec = 60
+        back_rate = (Decimal(1) / Decimal(stored)).quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
+        back_result = (Decimal(amount) * Decimal(1) / Decimal(stored)).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+    assert back.json()["rate"] == f"{back_rate:.6f}"
+    assert back.json()["result"] == f"{back_result:.2f}"
+=== END AC convert-eur-base ===
+
+=== AC convert-same-currency ===
+Intent: Converting a currency to itself gives rate 1.000000 and the amount rounded half to even to two decimals, for a stored currency and for EUR.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-04-09"
+amount = "12.345"
+route = "/convert"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="3.3333")
+    client = web_client()
+    want = Decimal(amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_EVEN)
+
+    for code in ["ZZA", "EUR"]:
+        response = client.get(route, params={"from": code, "to": code, "amount": amount, "date": published})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["rate"] == "1.000000"
+        assert body["result"] == f"{want:.2f}"
+        assert body["amount"] == amount
+=== END AC convert-same-currency ===
+
+=== AC convert-zero-amount ===
+Intent: A zero amount gives result 0.00 with the same rate as a non-zero amount for the same currencies.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-05-09"
+route = "/convert"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="1.0393")
+    db.rates.replace_rate(date=published, currency="ZZB", rate="160.99")
+    client = web_client()
+
+    base = {"from": "ZZA", "to": "ZZB", "date": published}
+    nonzero = client.get(route, params={**base, "amount": "5"})
+    zero = client.get(route, params={**base, "amount": "0"})
+    assert nonzero.status_code == 200
+    assert zero.status_code == 200
+    assert zero.json()["rate"] == nonzero.json()["rate"]
+    assert zero.json()["result"] == "0.00"
+    assert zero.json()["amount"] == "0"
+=== END AC convert-zero-amount ===
+
+=== AC convert-not-found ===
+Intent: A currency with no rate on the effective date, on either side, and a date before every publication each answer 404, never 422 or 200.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-06-09"
+route = "/convert"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="2")
+    client = web_client()
+
+    unknown_to = client.get(route, params={"from": "ZZA", "to": "ZZQ", "amount": "1", "date": published})
+    assert unknown_to.status_code == 404
+    unknown_from = client.get(route, params={"from": "ZZQ", "to": "ZZA", "amount": "1", "date": published})
+    assert unknown_from.status_code == 404
+    early = client.get(route, params={"from": "ZZA", "to": "EUR", "amount": "1", "date": "1900-01-01"})
+    assert early.status_code == 404
+=== END AC convert-not-found ===
+
+=== AC convert-validation ===
+Intent: A missing required parameter, a malformed amount, and a malformed date each answer 422; the currencies are valid so only the validation rule can produce the status.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+published = "2994-07-09"
+route = "/convert"
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency="ZZA", rate="2")
+    db.rates.replace_rate(date=published, currency="ZZB", rate="4")
+    client = web_client()
+
+    good = {"from": "ZZA", "to": "ZZB", "amount": "1", "date": published}
+    assert client.get(route, params=good).status_code == 200
+
+    for missing in ["from", "to", "amount"]:
+        params = {k: v for k, v in good.items() if k != missing}
+        assert client.get(route, params=params).status_code == 422, missing
+
+    for bad_amount in ["abc", "1e5", "-5", "1.", ".5", ""]:
+        params = {**good, "amount": bad_amount}
+        assert client.get(route, params=params).status_code == 422, bad_amount
+
+    for bad_date in ["2025-13-01", "2025-02-30", "nope"]:
+        params = {**good, "date": bad_date}
+        assert client.get(route, params=params).status_code == 422, bad_date
+=== END AC convert-validation ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Compute with `decimal` only; never use floating point.
+- Compute `result` from the stored rates, not from the rounded `rate`.
+- Round half to even only at the two output values.
+- Echo `amount` exactly as given, as a JSON string.
+- Do not hardcode a rate, a date, or a computed value.
+=== END ARTIFACT ===

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>inputs/DECISIONS.json</title>
+<link rel="stylesheet" href="../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>inputs/DECISIONS.json</h1><div class="filenav"><a href="../../index.html">&larr; Report</a><a href="../../inputs/DECISIONS.json">Raw file</a></div></header>
+<article class="doc"><pre>[
+  {
+    &quot;id&quot;: &quot;Q-001&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;plan&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-EffectiveDate.md&quot;,
+    &quot;story&quot;: &quot;effective-date&quot;,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;How to find the effective date&quot;,
+    &quot;description&quot;: &quot;The repository offers get, list, create, update, upsert and delete, with no aggregate or max query. Options: add a bounded list operation, or read the dates from list_all and pick the maximum date not after the request.&quot;,
+    &quot;options&quot;: [
+      {
+        &quot;value&quot;: &quot;list_all&quot;,
+        &quot;label&quot;: &quot;Derive from rates.list_all&quot;
+      },
+      {
+        &quot;value&quot;: &quot;bounded_list&quot;,
+        &quot;label&quot;: &quot;Add a date-bounded list operation&quot;
+      }
+    ],
+    &quot;system_choice&quot;: &quot;list_all&quot;
+  },
+  {
+    &quot;id&quot;: &quot;Q-002&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;plan&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-WebServer.md&quot;,
+    &quot;story&quot;: &quot;web-server&quot;,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Where shared request validators live&quot;,
+    &quot;description&quot;: &quot;The 422 rules for dates and amounts apply to several routes. Options: validate inline per route, or provide shared types in the web-server foundation that each route story uses and VALID-001 verifies.&quot;,
+    &quot;options&quot;: [
+      {
+        &quot;value&quot;: &quot;shared&quot;,
+        &quot;label&quot;: &quot;Shared validators in app_server.validation&quot;
+      },
+      {
+        &quot;value&quot;: &quot;inline&quot;,
+        &quot;label&quot;: &quot;Per-route validation&quot;
+      }
+    ],
+    &quot;system_choice&quot;: &quot;shared&quot;
+  },
+  {
+    &quot;id&quot;: &quot;Q-003&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;plan&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-Fetch.md&quot;,
+    &quot;story&quot;: &quot;fetch-download&quot;,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Download timeout for fetch&quot;,
+    &quot;description&quot;: &quot;The sources state that a failed download exits 1 but give no timeout. An unbounded request could hang the command. Options: no timeout, or a finite timeout on the urllib request.&quot;,
+    &quot;options&quot;: [
+      {
+        &quot;value&quot;: &quot;finite_60s&quot;,
+        &quot;label&quot;: &quot;Finite 60 second timeout&quot;
+      },
+      {
+        &quot;value&quot;: &quot;none&quot;,
+        &quot;label&quot;: &quot;No explicit timeout&quot;
+      }
+    ],
+    &quot;system_choice&quot;: &quot;finite_60s&quot;
+  },
+  {
+    &quot;id&quot;: &quot;Q-004&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;plan&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-RatesLatest.md&quot;,
+    &quot;story&quot;: &quot;rates-latest&quot;,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Route order for /rates/latest&quot;,
+    &quot;description&quot;: &quot;A literal /rates/latest route conflicts with the parameterized /rates/{date}. If the parameterized route is matched first, &#x27;latest&#x27; would be validated as a date and give 422.&quot;,
+    &quot;options&quot;: [
+      {
+        &quot;value&quot;: &quot;literal_first&quot;,
+        &quot;label&quot;: &quot;Register /rates/latest before /rates/{date}&quot;
+      },
+      {
+        &quot;value&quot;: &quot;date_first&quot;,
+        &quot;label&quot;: &quot;Register /rates/{date} first and special-case latest&quot;
+      }
+    ],
+    &quot;system_choice&quot;: &quot;literal_first&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-architecture.md-database_url-pass-through-form&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;ARCHITECTURE.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;DATABASE_URL pass-through form&quot;,
+    &quot;description&quot;: &quot;Options: strip the sqlite:// prefix or return the URL unchanged. I return DATABASE_URL unchanged, so the engine is selected from the DSN by the shipped driver. DATABASE_PATH and the default return bare paths. Is that acceptable, or should the prefix be stripped on DATABASE_URL?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;Options: strip the sqlite:// prefix or return the URL unchanged. I return DATABASE_URL unchanged, so the engine is selected from the DSN by the shipped driver. DATABASE_PATH and the default return bare paths. Is that acceptable, or should the prefix be stripped on DATABASE_URL?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-architecture.md-httpx2-as-test-dependency&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;ARCHITECTURE.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;httpx2 as test dependency&quot;,
+    &quot;description&quot;: &quot;The build block names httpx2 as a test dependency. I verified it on PyPI: published from the pydantic/httpx2 repo by Tom Christie, 2.x line from May 2026. I added it to the dev group as specified. FastAPI TestClient normally requires httpx, so the API block may need httpx or an alternative. Should that be revisited then?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;The build block names httpx2 as a test dependency. I verified it on PyPI: published from the pydantic/httpx2 repo by Tom Christie, 2.x line from May 2026. I added it to the dev group as specified. FastAPI TestClient normally requires httpx, so the API block may need httpx or an alternative. Should that be revisited then?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-clientry.md-command-routing-and-fxrates-working-directory&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-CliEntry.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Command routing and fxrates working directory&quot;,
+    &quot;description&quot;: &quot;Registered command names bypass argparse and receive the raw remaining arguments, so command-specific options such as -h reach the handler. argparse still handles help, unknown commands, and a missing command, returning 2. The fxrates script changes into the application root before running python -m cli, so a relative DATABASE_PATH resolves from the root. Acceptable, or should the caller&#x27;s working directory be preserved?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;Registered command names bypass argparse and receive the raw remaining arguments, so command-specific options such as -h reach the handler. argparse still handles help, unknown commands, and a missing command, returning 2. The fxrates script changes into the application root before running python -m cli, so a relative DATABASE_PATH resolves from the root. Acceptable, or should the caller&#x27;s working directory be preserved?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-clihelp.md-help-text-source&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-CliHelp.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Help text source&quot;,
+    &quot;description&quot;: &quot;init, load and fetch each return their own help constant from the handler; serve keeps its argparse help. Central generation in dispatch was not possible because an existing test requires -h to reach registered handlers unchanged. Acceptable?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;init, load and fetch each return their own help constant from the handler; serve keeps its argparse help. Central generation in dispatch was not possible because an existing test requires -h to reach registered handlers unchanged. Acceptable?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-clihelp.md-root-level-fetch-alias&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-CliHelp.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Root-level fetch alias&quot;,
+    &quot;description&quot;: &quot;The no-network criterion imports a top-level &#x27;fetch&#x27; module, but the download module lives at fxrates_app/fetch.py. I added a root fetch.py that aliases that module via sys.modules, rather than moving the module or adding a re-export copy. Acceptable, or should the spec&#x27;s import path change on replan?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;The no-network criterion imports a top-level &#x27;fetch&#x27; module, but the download module lives at fxrates_app/fetch.py. I added a root fetch.py that aliases that module via sys.modules, rather than moving the module or adding a re-export copy. Acceptable, or should the spec&#x27;s import path change on replan?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-ecbparser.md-duplicate-currency-code-in-header&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-EcbParser.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Duplicate currency code in header&quot;,
+    &quot;description&quot;: &quot;The spec did not address a header that repeats a currency code. I reject the file, because the repeat would produce duplicate (date, currency) entries that violate the store&#x27;s unique key. Is that acceptable?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;The spec did not address a header that repeats a currency code. I reject the file, because the repeat would produce duplicate (date, currency) entries that violate the store&#x27;s unique key. Is that acceptable?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-fetch.md-failure-exit-status-for-undownloadable-or-invalid-archives&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-Fetch.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Failure exit status for undownloadable or invalid archives&quot;,
+    &quot;description&quot;: &quot;A network error, timeout, non-zip payload, or archive without eurofxref-hist.csv exits 1 with one stderr line and stores nothing. Exit 3 is kept for a rejected CSV only, as the spec states. Is that acceptable, or should a bad archive map to 3?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;A network error, timeout, non-zip payload, or archive without eurofxref-hist.csv exits 1 with one stderr line and stores nothing. Exit 3 is kept for a rejected CSV only, as the spec states. Is that acceptable, or should a bad archive map to 3?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-history.md-response-for-a-currency-with-no-points-in-the-requested-period&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-History.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Response for a currency with no points in the requested period&quot;,
+    &quot;description&quot;: &quot;Returns 200 with count 0, null min/max/mean, and an empty points list. The unknown-currency and empty-history behaviour belongs to FEATURE-HistoryUnknown.md and FEATURE-HistoryEmpty.md, so no 404 was added here. Should the owning features change this shape?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;Returns 200 with count 0, null min/max/mean, and an empty points list. The unknown-currency and empty-history behaviour belongs to FEATURE-HistoryUnknown.md and FEATURE-HistoryEmpty.md, so no 404 was added here. Should the owning features change this shape?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-loadcommand.md-order-of-validation-and-store-open-in-load_csv_text&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-LoadCommand.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Order of validation and store open in load_csv_text&quot;,
+    &quot;description&quot;: &quot;The spec lists opening the store before parsing. I parse and validate the whole file first, then open the store, so a rejected file performs no store access and does not create a missing store file. Stored results are identical. Is that acceptable, or should the spec&#x27;s order be kept?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;The spec lists opening the store before parsing. I parse and validate the whole file first, then open the store, so a rejected file performs no store access and does not create a missing store file. Stored results are identical. Is that acceptable, or should the spec&#x27;s order be kept?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-offlinetests.md-loopback-tcp-guard-test-skips-when-loopback-is-down&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-OfflineTests.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Loopback TCP guard test skips when loopback is down&quot;,
+    &quot;description&quot;: &quot;Under a network namespace with the loopback interface down, a real 127.0.0.1 connection cannot succeed. I skip the TCP loopback allow test in that case and cover the allow branch with an always-available Unix-socket test. Is that acceptable, or should the loopback test be required to run?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;Under a network namespace with the loopback interface down, a real 127.0.0.1 connection cannot succeed. I skip the TCP loopback allow test in that case and cover the allow branch with an always-available Unix-socket test. Is that acceptable, or should the loopback test be required to run?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-servecommand.md-store-check-and-sigterm-exit&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-ServeCommand.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Store check and SIGTERM exit&quot;,
+    &quot;description&quot;: &quot;A zero-byte file is refused before it is opened, because opening SQLite may write to it. SIGTERM is handled by a uvicorn.Server subclass that returns normally, since uvicorn 0.54 would otherwise re-raise the signal and end with a non-zero status. Is that acceptable, or should this change on replan?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;A zero-byte file is refused before it is opened, because opening SQLite may write to it. SIGTERM is handled by a uvicorn.Server subclass that returns normally, since uvicorn 0.54 would otherwise re-raise the signal and end with a non-zero status. Is that acceptable, or should this change on replan?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-feature-webserver.md-validator-implementation-dependency&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-WebServer.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Validator implementation dependency&quot;,
+    &quot;description&quot;: &quot;The validators import pydantic.AfterValidator directly. pydantic is installed as a transitive dependency of fastapi but is not declared in pyproject.toml. Should it be declared explicitly through uv?&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;The validators import pydantic.AfterValidator directly. pydantic is installed as a transitive dependency of fastapi but is not declared in pyproject.toml. Should it be declared explicitly through uv?&quot;
+  },
+  {
+    &quot;id&quot;: &quot;build-schema-derived-indexes&quot;,
+    &quot;type&quot;: &quot;text&quot;,
+    &quot;severity&quot;: &quot;informational&quot;,
+    &quot;origin&quot;: &quot;build&quot;,
+    &quot;blueprint&quot;: &quot;DATABASE.md&quot;,
+    &quot;story&quot;: null,
+    &quot;status&quot;: &quot;recommended&quot;,
+    &quot;archived&quot;: false,
+    &quot;title&quot;: &quot;Indexes derived from the persistence declaration&quot;,
+    &quot;description&quot;: &quot;The rendered schema indexes rates(date). Each is implied by the declaration \u2014 a foreign key is looked up by its child column, and a read pattern&#x27;s Input fields are the predicate it filters on. Declare an `- INDEX (...)` bullet in DATABASE.md for any index this does not cover.&quot;,
+    &quot;options&quot;: [],
+    &quot;system_choice&quot;: &quot;rates(date)&quot;
+  }
+]
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-RatesLatest.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-RatesLatest.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-RatesLatest.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 6576c657-f4de-4ed1-af19-73ecb9a398e3 drydock_core_id: 6576c657-f4de-4ed1-af19-73ecb9a398e3</p>
+<hr>
+<h1>FEATURE: Rates Latest</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Return the rates of the latest publication at GET /rates/latest.</td></tr><tr><td>Depends On</td><td>FEATURE-RatesByDate.md, FEATURE-EffectiveDate.md, DATABASE.md</td></tr><tr><td>Provides</td><td>GET /rates/latest</td></tr><tr><td>Consumes</td><td>rates.effective_date, rates.list_by_date, GET /rates/{date}</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Serve the most recent ECB publication without the caller knowing its date.</p>
+<h2>Routes</h2>
+<div class="scroll"><table><thead><tr><th>Route</th><th>Success</th><th>Errors</th></tr></thead><tbody><tr><td><code>GET /rates/latest</code></td><td>200 JSON body</td><td>404 when the store holds no rates</td></tr></tbody></table></div>
+<p>Success body is the same shape as <code>GET /rates/{date}</code> with <code>&quot;requested&quot;: &quot;latest&quot;</code>:</p>
+<pre><code>{&quot;date&quot;: &lt;latest publication date&gt;, &quot;requested&quot;: &quot;latest&quot;, &quot;base&quot;: &quot;EUR&quot;, &quot;rates&quot;: {&lt;code&gt;: &lt;stored rate text&gt;, ...}}</code></pre>
+<h2>Behavior</h2>
+<ul><li>The latest date comes from <code>rates.effective_date(db, None)</code>. <code>None</code> gives 404.</li><li>The route is registered before <code>/rates/{date}</code> so that <code>latest</code> is never validated as a date and never yields 422.</li><li>Rates are read through <code>db.rates.list_by_date(date=latest)</code> and returned as stored text.</li><li>Nothing is cached between requests.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-003</code> — read: list the rates published on a date - supplies: <code>date</code> - returns: <code>id</code>, <code>date</code>, <code>currency</code>, <code>rate</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC rates-latest-newest ===<br>Intent: The route returns the newest publication with requested set to latest; the expected date is derived from the rows list_all returns, and the fixture adds a newer date than any real publication.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>def field(row, name): return row[name] if isinstance(row, dict) else getattr(row, name)</p>
+<p>older = &quot;2996-05-01&quot; newer = &quot;2996-05-02&quot; older_rates = {&quot;ZZA&quot;: &quot;1.1&quot;} newer_rates = {&quot;ZZA&quot;: &quot;1.2&quot;, &quot;ZZB&quot;: &quot;9.75&quot;} route = &quot;/rates/latest&quot;</p>
+<p>with db_session() as db: for code, text in older_rates.items(): db.rates.replace_rate(date=older, currency=code, rate=text) for code, text in newer_rates.items(): db.rates.replace_rate(date=newer, currency=code, rate=text)</p>
+<p>latest = max(field(r, &quot;date&quot;) for r in db.rates.list_all()) assert latest == newer</p>
+<p>client = web_client() response = client.get(route) assert response.status_code == 200 assert response.json() == { &quot;date&quot;: latest, &quot;requested&quot;: &quot;latest&quot;, &quot;base&quot;: &quot;EUR&quot;, &quot;rates&quot;: newer_rates, } === END AC rates-latest-newest ===</p>
+<p>=== AC rates-latest-not-a-date ===<br>Intent: The literal latest route is matched ahead of the parameterized date route, so the response is 200 and never the 422 a date validator would give for the word latest.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>route = &quot;/rates/latest&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2996-06-01&quot;, currency=&quot;ZZA&quot;, rate=&quot;1.1&quot;) client = web_client() response = client.get(route) assert response.status_code != 422 assert response.status_code == 200 === END AC rates-latest-not-a-date ===</p>
+<p>=== AC rates-latest-sees-new-publication ===<br>Intent: A publication stored after an earlier request becomes the latest for the next request, since nothing is cached.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>first_date = &quot;2996-07-01&quot; second_date = &quot;2996-07-02&quot; route = &quot;/rates/latest&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=first_date, currency=&quot;ZZA&quot;, rate=&quot;1.1&quot;) client = web_client() one = client.get(route) assert one.status_code == 200 assert one.json()[&quot;date&quot;] == first_date</p>
+<p>db.rates.replace_rate(date=second_date, currency=&quot;ZZA&quot;, rate=&quot;1.2&quot;) two = client.get(route) assert two.status_code == 200 assert two.json()[&quot;date&quot;] == second_date === END AC rates-latest-sees-new-publication ===</p>
+<p>=== AC rates-latest-empty-store ===<br>Intent: An initialized store holding no rates answers 404 at the latest route; the scratch store is created through the product init command and nothing is loaded.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from drydock_acceptance import database_environment from cli.testing import cli_runner from app_server.testing import web_client</p>
+<p>route = &quot;/rates/latest&quot;</p>
+<p>with database_environment(url=&quot;empty-latest.db&quot;) as root: code, out, err = cli_runner(&quot;init&quot;) assert code == 0 client = web_client() response = client.get(route) assert response.status_code == 404 === END AC rates-latest-empty-store ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Register <code>/rates/latest</code> before <code>/rates/{date}</code>.</li><li>Rates are returned as stored text and never converted through a float.</li><li>Do not hardcode a date or a rate; every value comes from a query.</li></ul></article>
+</main>
+</body>
+</html>

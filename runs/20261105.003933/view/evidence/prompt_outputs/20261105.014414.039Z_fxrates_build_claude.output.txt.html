@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.014414.039Z_fxrates_build_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.014414.039Z_fxrates_build_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.014414.039Z_fxrates_build_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>I&#x27;ll start by inspecting the build directory to see what already exists.Much of the application already exists from earlier blocks. I&#x27;ll read the relevant modules to see what&#x27;s in place.The persistence output was truncated. I&#x27;ll pull the parts I need: the repository operations, the test fixtures, and the test script.The repository surface is generated in `persistence/schema.py`. I&#x27;ll check its rates methods and get a baseline test run.Baseline is green: 154 tests pass. Next I&#x27;ll check the generated method signatures and row shapes I&#x27;ll be calling.The generated `list_by_currency` takes optional bounds, and the row types are dataclasses. Before writing tests, I&#x27;ll check how existing tests isolate the store so mine follow the same pattern.I have what I need. The existing `test_app_factory.py` asserts that no endpoint exists yet, which this block necessarily changes, so I&#x27;ll update that one assertion and report it.
+
+Plan:
+- `fxrates_app/fetch.py`: `download_archive()` (the only network code) plus zip extraction.
+- `fxrates_app/commands.py`: a `fetch` handler that reuses `load_csv_text`.
+- `fxrates_app/effective.py` and `fxrates_app/summary.py`: framework-free services.
+- `app_server/routes.py`: the four routes plus `/health`, wired into `create_app`.
+
+I&#x27;ll start with the fetch module.Next, I&#x27;ll wire the `fetch` command into the existing command module. The edit tool needs a Read of each file first.Now the routes module, which keeps FastAPI at the HTTP boundary and delegates to the services.Next are the tests. Each one uses its own store under `tmp_path`, acts through the public interface, and reads state back. I&#x27;ll start with the fetch tests, which stub the download and never open a connection.I wrote two tests sloppily: a leftover unused variable in the non-UTF-8 test, and a muddled pipeline-equivalence test. I&#x27;ll fix both before running anything.Next, the `effective_date` tests, covering the boundary cases the spec names.Last, the HTTP route tests. These cover health with no store, the currency and stats read-backs, history summaries, the mean rule, and 422 validation.I caught an error in my own expected value: `1.10` is smaller than `1.2`, so the minimum in that test is `&quot;1.10&quot;`, not `&quot;1.2&quot;`. I&#x27;ll correct it, then update the outdated factory assertion.With the code and tests written, I&#x27;ll run the full suite through the project&#x27;s declared test command.Two real problems. History with no bounds, or with only one bound, returns nothing, which points to how the generated `list_by_currency` treats `None` parameters. I also need to see why the factory test fails. I&#x27;ll look at the repository&#x27;s list implementation and that failure.The predicate builder comparison is the likely cause: a `None` bound probably gets bound as a parameter and compared to NULL. I&#x27;ll confirm how the method assembles its keyword inputs before changing the call.Confirmed: the method passes every keyword through, so a `None` bound becomes a `date &gt;= NULL` comparison. The fix is to pass only the bounds that are set, with no sentinel dates. For the factory test, an unnamed `&#x27;&#x27;` route appeared, so I&#x27;ll check which route type that is.FastAPI 0.162 wraps included routers in an `_IncludedRouter` object that has no `path`, so the test&#x27;s route walk misses them. The OpenAPI document is the more reliable oracle for registered endpoints, so I&#x27;ll assert against that and tighten the check to exact equality.Re-running the full suite:All 195 tests pass. The blueprint&#x27;s declared acceptance assertions are the step&#x27;s Definition of Done, so I&#x27;ll also run them as written. I&#x27;ll extract them read-only from the blueprint files into a scratch directory outside the project and run each one against a throwaway store.The blueprint covers far more than this block, so I&#x27;ll run only this block&#x27;s criteria (fetch, effective-date, health, currencies, stats, history). Each gets a fresh throwaway store copied from a freshly initialized template.Eleven pass and eight fail. The pattern looks like a store mismatch: failures involve counts and visibility across the `db_session` and the app&#x27;s `get_database`. Before changing any code I&#x27;ll check the environment and what each side actually sees.The shell exports `DATABASE_URL`, which overrides the `DATABASE_PATH` I set, so my earlier AC runs used the harness-provisioned store. That explains the failures, and it&#x27;s also a side effect to report: the `fetch-success-stubbed` criterion commits rows, and those landed in that disposable store. I&#x27;ll re-run the criteria with `DATABASE_URL` explicitly pointing at each throwaway copy.The seven remaining failures share one pattern: they seed rows through `db_session()` and then read them through the app, which opens its own connection. Outside the Drydock harness that rollback transaction isn&#x27;t shared, so the app can&#x27;t see the uncommitted seed rows. The shipped `persistence/db.py` exposes an acceptance-transaction hook for exactly this, so I&#x27;ll check whether the harness joins it and then emulate it for the diagnosis.All seven pass once the criterion&#x27;s writes share the harness-equivalent transaction, so the failures were the emulation, not the code. I&#x27;ll confirm the changed-file list and clean up my scratch directory.Everything in this block is implemented and the project&#x27;s test suite is green. The declared criteria for this block also pass when run with the shared acceptance transaction the harness uses.
+
+**What I built**
+- **`fxrates fetch`**: `fetch.download_archive()` is the only network code (urllib, 60 s timeout). The command reads `eurofxref-hist.csv` from the zip in memory and passes it through the same `load_csv_text` pipeline as `load`. Output and exit codes match `load`, and any extra argument is a usage error that doesn&#x27;t download.
+- **`effective_date(db, requested)`**: latest stored date on or before the request, or the latest overall when `None`. Reads through `db.rates.list_all()` on every call.
+- **Routes** in `app_server/routes.py`: `/health` (no store dependency), `/currencies`, `/stats`, `/history/{code}`, with `start`/`end` validated by the shared `OptionalIsoDate`. The services live in `fxrates_app/summary.py` with no FastAPI import.
+
+**One real bug I found and fixed:** the generated `list_by_currency` compares every argument it receives, so passing `start_date=None` produced `date &gt;= NULL` and returned nothing. The service now passes only the bounds that are set.
+
+**Test-suite change:** `tests/test_app_factory.py` asserted that no endpoint existed yet, which this block necessarily breaks. I changed it to assert the OpenAPI paths are exactly the four declared endpoints.
+
+**Verification**
+- `sh bin/test.sh`: **195 passed**, exit 0 (baseline was 154). New tests: `tests/test_fetch_command.py`, `tests/test_effective_date.py`, `tests/test_http_routes.py`.
+- Declared criteria for this block (19 total), run from the blueprint in a scratch directory:
+  - 12 pass directly.
+  - 7 seed rows through `db_session` and read them through the app. They only pass when the writes share the harness&#x27;s acceptance transaction (`begin_acceptance_transaction`), which I emulated. With that, all 7 pass.
+  - Drydock runs the criteria itself and owns the verdict.
+- Not run: `sources/run.sh`, which is the terminal story and outside this block&#x27;s scope.
+
+**Side effect to know about:** my shell exports `DATABASE_URL` pointing at the harness&#x27;s disposable store, which overrode my first attempt to redirect runs. The first criteria batch therefore ran against that store, and `fetch-success-stubbed` committed a few 2999-dated rows (ZZF/ZZG) there. I didn&#x27;t delete them, since that store is harness-owned.
+
+**Choices I made** (also recorded in the decision payload below):
+- A bad zip or a missing `eurofxref-hist.csv` exits 1 (operational), not 3. Exit 3 is reserved for a rejected CSV.
+- History for a currency with no points returns `count: 0` with null summary fields. The unknown-currency 404 belongs to `FEATURE-HistoryUnknown.md`, which is not in this block.
+
+I did not stage or commit anything.
+
+&lt;blueprint-decisions&gt;
+[{&quot;spec&quot;:&quot;FEATURE-Fetch.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Failure exit status for undownloadable or invalid archives&quot;,&quot;decision&quot;:&quot;A network error, timeout, non-zip payload, or archive without eurofxref-hist.csv exits 1 with one stderr line and stores nothing. Exit 3 is kept for a rejected CSV only, as the spec states. Is that acceptable, or should a bad archive map to 3?&quot;},{&quot;spec&quot;:&quot;FEATURE-History.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Response for a currency with no points in the requested period&quot;,&quot;decision&quot;:&quot;Returns 200 with count 0, null min/max/mean, and an empty points list. The unknown-currency and empty-history behaviour belongs to FEATURE-HistoryUnknown.md and FEATURE-HistoryEmpty.md, so no 404 was added here. Should the owning features change this shape?&quot;}]
+&lt;/blueprint-decisions&gt;
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- app_server/main.py
+- app_server/routes.py
+- fxrates_app/commands.py
+- fxrates_app/fetch.py
+- fxrates_app/effective.py
+- fxrates_app/summary.py
+- tests/test_app_factory.py
+- tests/test_fetch_command.py
+- tests/test_effective_date.py
+- tests/test_http_routes.py
+
+SUMMARY:
+Implemented `fxrates fetch` (download through a replaceable `download_archive`, in-memory zip extraction, loaded through the shared `load_csv_text` pipeline), `effective_date`, and the `/health`, `/currencies`, `/stats`, and `/history/{code}` routes over framework-free services. `sh bin/test.sh` passes 195 tests with exit 0. The 19 declared criteria for this block pass when run with the shared acceptance transaction. Under plain autocommit, 7 of them (those that seed through `db_session` and read through the app) fail, so the harness must join its transaction for them to pass. `sources/run.sh` was not run; it is outside this block&#x27;s scope.
+
+BLOCKERS:
+- None.</pre></article>
+</main>
+</body>
+</html>

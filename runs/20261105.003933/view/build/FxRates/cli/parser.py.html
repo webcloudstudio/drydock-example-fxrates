@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/cli/parser.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/cli/parser.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/cli/parser.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;argparse construction. Builds the parse tree from the registry; holds no behavior.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import argparse
+import sys
+from typing import NoReturn
+
+from cli import registry
+from cli.errors import UsageError
+
+
+class _Parser(argparse.ArgumentParser):
+    &quot;&quot;&quot;Raises UsageError instead of exiting, so main can return the usage exit code.&quot;&quot;&quot;
+
+    def error(self, message: str) -&gt; NoReturn:
+        self.print_usage(sys.stderr)
+        raise UsageError(message)
+
+
+def build_parser() -&gt; argparse.ArgumentParser:
+    parser = _Parser(prog=&quot;fxrates&quot;, description=&quot;ECB euro reference rates service.&quot;)
+    subcommands = parser.add_subparsers(dest=&quot;command&quot;, required=True, metavar=&quot;command&quot;)
+    for command in registry.commands():
+        sub = subcommands.add_parser(command.name, help=command.help, add_help=False)
+        sub.add_argument(&quot;arguments&quot;, nargs=argparse.REMAINDER)
+    return parser
+
+
+def parse(argv: list[str]) -&gt; argparse.Namespace:
+    &quot;&quot;&quot;Return ``command`` and ``arguments`` for a command line.
+
+    A registered command name takes the raw remainder unchanged, so its own options (including
+    ``-h``) reach its handler. Anything else goes through argparse, which handles help, unknown
+    commands, and a missing command, and raises UsageError for each.
+    &quot;&quot;&quot;
+    if argv and registry.lookup(argv[0]) is not None:
+        return argparse.Namespace(command=argv[0], arguments=list(argv[1:]))
+    return build_parser().parse_args(argv)
+</pre></article>
+</main>
+</body>
+</html>

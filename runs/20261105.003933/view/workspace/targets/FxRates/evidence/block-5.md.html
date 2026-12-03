@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/evidence/block-5.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/evidence/block-5.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/evidence/block-5.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 5 · Service (block-5)</h1>
+<ul><li>block type: block</li><li>date: 2026-11-04</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 10371</li><li>execution id: 20261105.012623.121Z-75404cf7</li></ul>
+<h2>Stories built</h2>
+<ul><li>Store parsed rates as exact text, replacing the same date and currency, in one write pass after validation. (rate-storage) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>FEATURE-RateStorage.md#98711dbb-405c-5d5d-894c-ca6d4ecd447d: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-RateStorage.md#f168c56d-89ca-5665-838e-7163ec756299: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-RateStorage.md#2571bf11-629d-5fa5-93db-cee49d45a28f: executable=python3; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 1245)</li><li>compass: COMPASS.md (SP 1152)</li><li>implements: FEATURE-RateStorage.md (SP 1664)</li><li>context: ARCHITECTURE_compact.md (SP 397)</li><li>context: DATABASE_compact.md (SP 334)</li><li>stack: common_compact.md (SP 1653)</li><li>stack: sqlite_compact.md (SP 3756)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>data/app.db-shm</li><li>data/app.db-wal</li><li>fxrates_app/rates.py</li><li>tests/test_rate_storage.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>RED: 98711dbb-405c-5d5d-894c-ca6d4ecd447d (FEATURE-RateStorage.md)</li></ul>
+<p>intent: Entries are stored as the exact published text, including a trailing zero, and the returned counts match the distinct dates and entries supplied. return code: 1 stderr: Traceback (most recent call last): File &quot;98711dbb-405c-5d5d-894c-ca6d4ecd447d.py&quot;, line 2, in &lt;module&gt; from fxrates_app.rates import store_history<br>ModuleNotFoundError: No module named &#x27;fxrates_app.rates&#x27;</p>
+<ul><li>RED: f168c56d-89ca-5665-838e-7163ec756299 (FEATURE-RateStorage.md)</li></ul>
+<p>intent: Storing the same entries twice leaves exactly the same rows, so a reload is idempotent. return code: 1 stderr: Traceback (most recent call last): File &quot;f168c56d-89ca-5665-838e-7163ec756299.py&quot;, line 2, in &lt;module&gt; from fxrates_app.rates import store_history<br>ModuleNotFoundError: No module named &#x27;fxrates_app.rates&#x27;</p>
+<ul><li>RED: 2571bf11-629d-5fa5-93db-cee49d45a28f (FEATURE-RateStorage.md)</li></ul>
+<p>intent: A changed value for an existing date and currency replaces the stored value, and other currencies on that date are untouched. return code: 1 stderr: Traceback (most recent call last): File &quot;2571bf11-629d-5fa5-93db-cee49d45a28f.py&quot;, line 2, in &lt;module&gt; from fxrates_app.rates import store_history<br>ModuleNotFoundError: No module named &#x27;fxrates_app.rates&#x27;</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: 98711dbb-405c-5d5d-894c-ca6d4ecd447d (FEATURE-RateStorage.md)</li></ul>
+<p>intent: Entries are stored as the exact published text, including a trailing zero, and the returned counts match the distinct dates and entries supplied. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: f168c56d-89ca-5665-838e-7163ec756299 (FEATURE-RateStorage.md)</li></ul>
+<p>intent: Storing the same entries twice leaves exactly the same rows, so a reload is idempotent. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 2571bf11-629d-5fa5-93db-cee49d45a28f (FEATURE-RateStorage.md)</li></ul>
+<p>intent: A changed value for an existing date and currency replaces the stored value, and other currencies on that date are untouched. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Build summary</h2>
+<p>I&#x27;ll start by inspecting the build directory and the current state of the code.The parser exists. Next I&#x27;ll check the generated persistence layer for <code>rates.replace_rate</code> and look at an existing test for style.The <code>rates</code> operations exist. I need the exact <code>replace_rate</code> signature and whether the store offers a single transaction for the &quot;one write pass&quot; requirement.The public API has no transaction wrapper for application code: <code>rollback_session</code> is for test isolation and would roll the writes back, and <code>execute_script</code> is forbidden here. So the &quot;one write pass&quot; will be a single loop of <code>replace_rate</code> calls that starts only after the parser has validated the whole file. I&#x27;ll note that choice in the summary. Writing the module now:Now the tests, written in the project&#x27;s style with the rollback fixture so each one leaves the store unchanged:Running the new tests against the project&#x27;s <code>.venv</code>:The test file landed one directory too high, at <code>build/FxRates/tests/</code>, which is outside the authorized build directory. I created that file myself a moment ago, so I&#x27;ll confirm it&#x27;s the only thing there, delete it, and write it to the correct location.The <code>git status</code> output from the parent path lists the same new file, so I need to know whether <code>build/FxRates</code> and <code>application</code> are the same directory before deciding anything.<code>build/FxRates</code> is a separate worktree, and the authorized build directory is the <code>application</code> path under <code>.git/drydock-candidates</code>. The misplaced file is mine, untracked, and was created moments ago, so I&#x27;ll delete it and write the same content to the authorized <code>application/tests/</code>.All 10 new tests pass. Next I&#x27;ll run the three declared acceptance assertions verbatim from the spec, outside the project tree, plus the full project suite to check nothing else regressed.All three declared assertions and the full suite pass (130 tests). I&#x27;ll remove my scratch script and confirm the set of files I changed.RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>fxrates_app/rates.py</li><li>tests/test_rate_storage.py</li></ul>
+<p>SUMMARY:</p>
+<ul><li><code>rates.store_history(db, entries)</code> in <code>fxrates_app/rates.py</code> writes each <code>(date, currency, rate_text)</code> entry through <code>db.rates.replace_rate</code>, passing the rate text unchanged. It returns <code>(dates, rates)</code>: the distinct date count and the entry count. It does not parse or reformat rates, and it does not import a driver.</li><li><code>tests/test_rate_storage.py</code> has 10 tests. They cover exact text including a trailing zero, returning <code>str</code> rather than float, the count tuple (including zero entries), a one-shot iterable, idempotent reload, replacement of a changed value, other currencies left untouched, and no duplicate rows after replacement. Each test reads results back through <code>db.rates</code>.</li></ul>
+<p>Checks run:</p>
+<ul><li><code>.venv/bin/python -m pytest -q tests/test_rate_storage.py</code>: 10 passed.</li><li>The three declared acceptance assertions (<code>rate-storage-exact-text</code>, <code>rate-storage-reload-unchanged</code>, <code>rate-storage-replace-changed</code>), run verbatim from the spec in a scratch script that I then deleted: all PASS.</li><li><code>.venv/bin/python -m pytest -q</code> (full project suite): 130 passed.</li><li>I did not run <code>sources/run.sh</code>. That is the terminal story and is outside this block.</li></ul>
+<p>Choices to review:</p>
+<ul><li><strong>&quot;One write pass&quot; is a loop, not one transaction.</strong> The public <code>Database</code> API has no application-level transaction. <code>rollback_session</code> is for test isolation and would undo the writes, and <code>execute_script</code> is forbidden here. So each <code>replace_rate</code> call autocommits. The validation gate is the parser, which runs before <code>store_history</code> is called. If a write fails partway through, earlier rows stay written. A true single transaction would need a persistence-layer change, so I did not add one.</li><li>Entries are materialised into a list once, so a generator is accepted.</li></ul>
+<p>Incident to note: my first write of the test file went to <code>build/FxRates/tests/</code>, one level above the authorized <code>application/</code> directory. That file was new and untracked, so I deleted it and rewrote the same content to <code>application/tests/</code>. Nothing outside the authorized directory remains changed by me.</p></article>
+</main>
+</body>
+</html>

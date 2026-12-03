@@ -1,0 +1,21 @@
+# Runtime
+data/
+*.db
+*.log
+
+# Environment
+.env
+.venv/
+node_modules/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db

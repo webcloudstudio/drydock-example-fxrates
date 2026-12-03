@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/crossrate.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/crossrate.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/crossrate.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Exact cross-rate computation with EUR as the implicit base of 1.
+
+Every stored rate is units of a currency per euro. The ratio between two currencies on the
+effective date is ``to_rate / from_rate``, computed with ``decimal`` and left unrounded: rounding
+belongs to the caller at the output boundary. Rates are parsed from their stored text, never from
+floats.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from decimal import Decimal, localcontext
+
+from fxrates_app.effective import effective_date
+from persistence import Database
+
+__all__ = [&quot;BASE_CURRENCY&quot;, &quot;CrossRate&quot;, &quot;RateNotFound&quot;, &quot;cross_rate&quot;]
+
+BASE_CURRENCY = &quot;EUR&quot;
+_RATIO_PRECISION = 60
+
+
+class RateNotFound(LookupError):
+    &quot;&quot;&quot;No publication applies, or a currency has no rate on the effective date.&quot;&quot;&quot;
+
+
+@dataclass(frozen=True)
+class CrossRate:
+    &quot;&quot;&quot;The rates of two currencies on one effective date and their exact ratio.
+
+    ``ratio`` is ``to_rate / from_rate``: the amount of ``to`` that one unit of ``from`` buys.
+    &quot;&quot;&quot;
+
+    date: str
+    from_rate: Decimal
+    to_rate: Decimal
+    ratio: Decimal
+
+
+def cross_rate(db: Database, from_code: str, to_code: str, date: str | None) -&gt; CrossRate:
+    &quot;&quot;&quot;Return the exact rates and ratio on the effective date for ``date`` (``None``: latest).
+
+    Raises ``RateNotFound`` when no publication is on or before ``date``, or when a non-EUR
+    currency has no rate on the effective date.
+    &quot;&quot;&quot;
+    effective = effective_date(db, date)
+    if effective is None:
+        raise RateNotFound(f&quot;no publication on or before {date or &#x27;the latest date&#x27;}&quot;)
+    rates = {row.currency: Decimal(row.rate) for row in db.rates.list_by_date(date=effective)}
+    from_rate = _rate_of(from_code, rates, effective)
+    to_rate = _rate_of(to_code, rates, effective)
+    with localcontext() as context:
+        context.prec = _RATIO_PRECISION
+        ratio = to_rate / from_rate
+    return CrossRate(date=effective, from_rate=from_rate, to_rate=to_rate, ratio=ratio)
+
+
+def _rate_of(code: str, rates: dict[str, Decimal], effective: str) -&gt; Decimal:
+    if code == BASE_CURRENCY:
+        return Decimal(1)
+    try:
+        return rates[code]
+    except KeyError:
+        raise RateNotFound(f&quot;{code} has no rate on {effective}&quot;) from None
+</pre></article>
+</main>
+</body>
+</html>

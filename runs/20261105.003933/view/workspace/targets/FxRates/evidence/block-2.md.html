@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/evidence/block-2.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/evidence/block-2.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/evidence/block-2.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 2 · Foundational (block-2)</h1>
+<ul><li>block type: block</li><li>date: 2026-11-04</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 19769</li><li>execution id: -</li></ul>
+<h2>Stories built</h2>
+<ul><li>Declare the rates table and its repository operations and generate the persistence package. (database) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>DATABASE.md#3190b0f3-a265-54ba-ad94-43ca3d90e2a2: executable=python3; scope=test; authorization=existing Target environment</li><li>DATABASE.md#0766c63d-12cb-5170-94b0-7e33f77ee56b: executable=python3; scope=test; authorization=existing Target environment</li><li>DATABASE.md#6baeb8ce-ba41-5743-bc34-8071636e490b: executable=python3; scope=test; authorization=existing Target environment</li><li>DATABASE.md#9232a514-9557-5c4e-a873-026623af4b39: executable=python3; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 1245)</li><li>compass: COMPASS.md (SP 1152)</li><li>implements: DATABASE.md (SP 3615)</li><li>stack: common_compact.md (SP 1653)</li><li>stack: persistence.md (SP 7674)</li><li>stack: sqlite.md (SP 4176)</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>RED: 3190b0f3-a265-54ba-ad94-43ca3d90e2a2 (DATABASE.md)</li></ul>
+<p>intent: Upserting the same date and currency twice leaves one row holding the latest published text, read back through list_by_date. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: 0766c63d-12cb-5170-94b0-7e33f77ee56b (DATABASE.md)</li></ul>
+<p>intent: list_all returns every stored rate ordered by date then currency; the criterion filters to its own rows because the store may hold other data. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: 6baeb8ce-ba41-5743-bc34-8071636e490b (DATABASE.md)</li></ul>
+<p>intent: list_by_date returns only the rates published on the requested date, ordered by currency ascending, and an empty list for a date with none. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: 9232a514-9557-5c4e-a873-026623af4b39 (DATABASE.md)</li></ul>
+<p>intent: list_by_currency filters by currency and by inclusive optional date bounds and orders by date ascending; fixtures span the bounds so each filter changes the result. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: 3190b0f3-a265-54ba-ad94-43ca3d90e2a2 (DATABASE.md)</li></ul>
+<p>intent: Upserting the same date and currency twice leaves one row holding the latest published text, read back through list_by_date. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not requested return code: 0</p>
+<ul><li>PASS: 0766c63d-12cb-5170-94b0-7e33f77ee56b (DATABASE.md)</li></ul>
+<p>intent: list_all returns every stored rate ordered by date then currency; the criterion filters to its own rows because the store may hold other data. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not requested return code: 0</p>
+<ul><li>PASS: 6baeb8ce-ba41-5743-bc34-8071636e490b (DATABASE.md)</li></ul>
+<p>intent: list_by_date returns only the rates published on the requested date, ordered by currency ascending, and an empty list for a date with none. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not requested return code: 0</p>
+<ul><li>PASS: 9232a514-9557-5c4e-a873-026623af4b39 (DATABASE.md)</li></ul>
+<p>intent: list_by_currency filters by currency and by inclusive optional date bounds and orders by date ascending; fixtures span the bounds so each filter changes the result. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not requested return code: 0</p>
+<h2>Build summary</h2>
+<p>(no summary returned)</p></article>
+</main>
+</body>
+</html>

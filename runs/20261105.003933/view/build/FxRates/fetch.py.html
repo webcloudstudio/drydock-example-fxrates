@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fetch.py</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fetch.py</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../build/FxRates/fetch.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Top-level name for the download module.
+
+``import fetch`` yields the very same module object as ``fxrates_app.fetch``, not a copy. The
+``fetch`` command reads ``download_archive`` from that module at call time, so replacing
+``fetch.download_archive`` replaces what the command would call.
+&quot;&quot;&quot;
+
+import sys
+
+from fxrates_app import fetch as _fetch
+
+sys.modules[__name__] = _fetch
+</pre></article>
+</main>
+</body>
+</html>

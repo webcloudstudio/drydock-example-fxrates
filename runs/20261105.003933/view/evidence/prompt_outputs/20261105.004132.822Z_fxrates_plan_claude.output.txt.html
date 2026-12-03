@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.004132.822Z_fxrates_plan_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.004132.822Z_fxrates_plan_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.004132.822Z_fxrates_plan_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>=== BEGIN ARTIFACT TOPOLOGY.md ===
+## Declarations
+
+## story foundation-python
+summary:      Stand up the Python project tree, environment, test runner, and database configuration.
+type:         foundational
+kind:         capability
+phase:        1
+implements:   ARCHITECTURE.md
+stack:        common.md, python.md
+provides:     bin/test.sh, fxrates_app.config.database_dsn
+instructions: |
+  Create the project root: pyproject.toml, a committed uv.lock, a .venv created by uv venv, and launchers in bin/ that activate it.
+  Dependencies: fastapi, uvicorn, httpx2 (test), pytest. Add the application package `fxrates_app`.
+  `fxrates_app.config.database_dsn()` resolves DATABASE_URL, then DATABASE_PATH, then data/app.db, and returns the value for open_database. A `sqlite://` prefix is accepted on DATABASE_URL.
+  Create `bin/test.sh` as POSIX sh. It runs `pytest -q` from the application root inside the environment and exits non-zero on any failure.
+  Create tests/conftest.py exposing the pytest fixtures the foundation contracts name.
+  ARCHITECTURE.md carries the module ownership table. Persistence is owned by the generated persistence package, configuration by fxrates_app.config, the CLI by cli, and the API by app_server.
+  Rates are text, arithmetic uses decimal, and diagnostics go to stderr.
+acceptance:   yes
+
+## story database
+summary:      Declare the rates table and its repository operations and generate the persistence package.
+type:         foundational
+kind:         capability
+phase:        1
+implements:   DATABASE.md
+stack:        common.md, python.md, persistence.md, sqlite.md
+provides:     persistence.open_database, persistence.initialize_database, rates.replace_rate, rates.list_all, rates.list_by_date, rates.list_by_currency
+consumes:     fxrates_app.config.database_dsn
+depends:      foundation-python
+instructions: |
+  Declare exactly one table `rates`: date TEXT, currency TEXT, rate TEXT, with a PK id column and UNIQUE (date, currency). Rate is TEXT, never numeric.
+  Declare operations:
+  - rates.replace_rate: upsert, Match (date, currency), sets rate.
+  - rates.list_all: list, Order date asc then currency asc.
+  - rates.list_by_date: list, Match date, Order currency asc.
+  - rates.list_by_currency: list, Match currency, date &gt;= start_date, date &lt;= end_date. Both bounds are optional. Order date asc.
+  Operations on a shared surface name DATABASE.md as Owner. Callers use db.rates.&lt;operation&gt;(...) only.
+  The builder writes no persistence code, because Drydock generates the package.
+acceptance:   yes
+
+## story web-server
+summary:      Provide the FastAPI application factory, database dependency, and shared request validators.
+type:         foundational
+kind:         capability
+phase:        1
+implements:   FEATURE-WebServer.md
+stack:        common.md, python.md, fastapi.md
+provides:     app_server.create_app, app_server.validation
+consumes:     persistence.open_database, fxrates_app.config.database_dsn
+depends:      database
+instructions: |
+  Implement app_server/main.py with create_app() and a module-level app. Implement app_server/testing.py with web_client().
+  Each request opens the store through open_database(database_dsn()). Never cache data between requests, so a later load is visible to the next request.
+  Provide app_server.validation with shared parameter types. An ISO date type matches YYYY-MM-DD and is a real calendar date, so 2025-02-30 and 2025-13-01 give 422. An amount type matches [0-9]+(\.[0-9]+)? as a string. A start/end date type is optional.
+  Do not add any endpoint here. Endpoints belong to later stories.
+acceptance:   yes
+
+## story cli-entry
+summary:      Provide the fxrates executable and the CLI dispatcher with its exit-code convention.
+type:         foundational
+kind:         capability
+phase:        1
+implements:   FEATURE-CliEntry.md
+stack:        common.md, python.md, cli.md
+provides:     fxrates, cli.main
+consumes:     fxrates_app.config.database_dsn
+depends:      foundation-python, database
+instructions: |
+  Create the executable `fxrates` at the application root. It activates .venv and calls cli.main(sys.argv[1:]) with the return value as the exit status.
+  Implement cli/__init__.py main(argv) -&gt; int and cli/testing.py cli_runner as the foundation contract states.
+  Dispatch through a subcommand registry that later stories extend. Exit codes: 0 success, 1 operational failure, 2 usage error, 3 rejected file.
+  Usage errors, including argparse errors, return 2. Diagnostics go to stderr only.
+  Register no concrete command here.
+acceptance:   yes
+
+## story init-command
+summary:      Implement fxrates init to create missing tables and indexes and preserve existing data.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-Init.md
+covers:       DB-001, DB-002
+stack:        common.md, python.md, cli.md
+provides:     fxrates init
+consumes:     persistence.initialize_database, fxrates_app.config.database_dsn, cli.main
+depends:      cli-entry, database
+instructions: |
+  `fxrates init` calls persistence.initialize_database(database_dsn()), closes the returned database, prints nothing to stdout, and exits 0.
+  A second init succeeds and every stored rate is unchanged. Init never drops, deletes, or migrates.
+  Creating the parent directory of a database file path is part of init. Opening a database never initializes it.
+acceptance:   yes
+
+## story ecb-parser
+summary:      Parse and fully validate an ECB history CSV before any write.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-EcbParser.md
+covers:       LOAD-004
+accepts:      st-003
+stack:        common.md, python.md
+provides:     ecb.parse_history
+depends:      foundation-python
+instructions: |
+  Implement ecb.parse_history(text) returning the entries (date, currency, rate-text) for every non-N/A value, plus a count of dates with at least one rate.
+  Use the csv module. The header&#x27;s first field is `Date` and the other fields are three-letter uppercase codes. Ignore the empty trailing field the ECB writes on every line.
+  Reject by raising a dedicated RejectedFile error when:
+  - the header is invalid;
+  - a row has the wrong field count;
+  - a date is not YYYY-MM-DD or not a real calendar date;
+  - a date is repeated within the file;
+  - a value is neither `N/A` nor a match for [0-9]+(\.[0-9]+)? that is nonzero.
+  `N/A` produces no entry. A valid header with no data rows returns no entries and zero dates.
+  Validate the entire text before returning anything. Rate text is kept verbatim, so `0.943` never becomes `0.9430`.
+  This is a pure function with no database access.
+acceptance:   yes
+
+## story rate-storage
+summary:      Store parsed rates as exact text, replacing the same date and currency, in one write pass after validation.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-RateStorage.md
+covers:       LOAD-002, LOAD-003
+accepts:      st-003, st-008
+stack:        common.md, python.md, sqlite.md
+provides:     rates.store_history
+consumes:     ecb.parse_history, rates.replace_rate
+depends:      database, ecb-parser
+instructions: |
+  Implement rates.store_history(db, entries) writing each entry through db.rates.replace_rate. Rates are stored as the published text, and N/A has no entry, so nothing is stored for it.
+  Reloading the same file leaves the database unchanged, and a changed value replaces the stored one.
+  Return the counts of dates and rates stored from the file. A rate is never stored as a float.
+  Writes happen only after the parser has validated the whole file.
+acceptance:   yes
+
+## story load-command
+summary:      Implement fxrates load, reporting the stored counts and exiting 3 for a rejected file.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-LoadCommand.md
+covers:       LOAD-001
+accepts:      st-003
+stack:        common.md, python.md, cli.md
+provides:     fxrates load
+consumes:     ecb.parse_history, rates.store_history, persistence.open_database, cli.main
+depends:      cli-entry, init-command, rate-storage
+instructions: |
+  `fxrates load &lt;csv&gt;` reads the file, parses and validates it, and stores it through rates.store_history. Stdout is `dates,rates` then a line `&lt;dates&gt;,&lt;rates&gt;`, and the exit status is 0.
+  A header-only file prints `0,0` and exits 0.
+  A rejected file exits 3 with nothing on stdout and one stderr line, and stores nothing. The wrong number of arguments is a usage error that exits 2.
+  Share the load pipeline as a function so fetch can reuse it.
+acceptance:   yes
+
+## story load-unreadable
+summary:      Report an unreadable or missing load file as an operational failure with exit 1.
+type:         service
+kind:         capability
+phase:        1
+implements:   FEATURE-LoadUnreadable.md
+covers:       LOAD-005
+stack:        common.md, python.md, cli.md
+depends:      load-command
+instructions: |
+  A missing, unreadable, or non-decodable path given to `fxrates load` exits 1 with nothing on stdout and one diagnostic line on stderr. Nothing is stored.
+  Keep the exit-code split: exit 1 is for read failures and exit 3 is for validation rejection.
+acceptance:   yes
+
+## story fetch-download
+summary:      Implement fxrates fetch to download the ECB zip, extract the CSV, and load it as load does.
+type:         service
+kind:         integration
+phase:        2
+implements:   FEATURE-Fetch.md
+covers:       FETCH-001
+accepts:      st-010
+stack:        common.md, python.md, cli.md
+provides:     fxrates fetch, fetch.download_archive
+consumes:     fxrates load
+depends:      load-command
+instructions: |
+  `fetch.download_archive()` is a replaceable function that returns the zip bytes from https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip using the standard-library urllib. It is the only code that touches the network.
+  `fxrates fetch` extracts `eurofxref-hist.csv` from the archive in memory and loads it through the same pipeline as `load`. Stdout and exit statuses match `load`.
+  Tests stub download_archive and never open a connection. Cover a successful load of a zip built in the test.
+acceptance:   yes
+
+## story fetch-failure
+summary:      A failed download exits 1 and leaves the store unchanged.
+type:         service
+kind:         integration
+phase:        2
+implements:   FEATURE-FetchFailure.md
+covers:       FETCH-002
+accepts:      st-010
+stack:        common.md, python.md, cli.md
+depends:      fetch-download
+instructions: |
+  If download_archive raises, or the archive is bad or lacks eurofxref-hist.csv, `fetch` exits 1, prints nothing to stdout, and writes one stderr line. Every stored rate is unchanged.
+  An archive whose CSV is invalid exits 3 as `load` does.
+  Test with a stubbed download that raises. Use no network.
+acceptance:   yes
+
+## story health
+summary:      Answer GET /health.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-Health.md
+covers:       SERVE-002
+accepts:      st-004
+stack:        common.md, python.md, fastapi.md
+provides:     GET /health
+consumes:     app_server.create_app
+depends:      web-server
+instructions: |
+  `GET /health` returns 200 with {&quot;status&quot;: &quot;ok&quot;} and does not touch the database.
+acceptance:   yes
+
+## story serve-command
+summary:      Implement fxrates serve on 127.0.0.1 with uvicorn, a default port of 8000, and clean SIGTERM shutdown.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-ServeCommand.md
+covers:       SERVE-001
+accepts:      st-004
+stack:        common.md, python.md, cli.md, fastapi.md
+provides:     fxrates serve
+consumes:     app_server.create_app, GET /health, cli.main, fxrates_app.config.database_dsn
+depends:      cli-entry, web-server, health, init-command
+instructions: |
+  `fxrates serve [--port &lt;n&gt;]` runs uvicorn on 127.0.0.1:&lt;n&gt;, default 8000, in the foreground, and prints nothing to stdout. SIGTERM stops it cleanly with exit 0.
+  A non-integer --port is a usage error that exits 2.
+  If the selected store is missing or uninitialized, serve exits 1 with one stderr line and creates no store. Check this before binding. Check the file exists and that the rates table exists, without writing.
+  The acceptance criterion starts the server on a free port and polls GET /health within a fixed deadline. It asserts the response is 200 and {&quot;status&quot;: &quot;ok&quot;}, and it terminates and reaps the child in finally.
+acceptance:   yes
+
+## story stats
+summary:      Report store statistics at GET /stats.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-Stats.md
+covers:       SERVE-003
+stack:        common.md, python.md, fastapi.md
+provides:     GET /stats
+consumes:     rates.list_all, app_server.create_app
+depends:      web-server
+instructions: |
+  `GET /stats` returns {&quot;dates&quot;: n, &quot;rates&quot;: n, &quot;first&quot;: date, &quot;last&quot;: date}. The counts are computed from rows read through db.rates.list_all. `first` and `last` are null when the table is empty.
+  Existing data may be present, so tests assert deltas against counts read before setup.
+acceptance:   yes
+
+## story currencies
+summary:      List stored currencies at GET /currencies.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-Currencies.md
+covers:       SERVE-004
+stack:        common.md, python.md, fastapi.md
+provides:     GET /currencies
+consumes:     rates.list_all, app_server.create_app
+depends:      web-server
+instructions: |
+  `GET /currencies` returns {&quot;base&quot;: &quot;EUR&quot;, &quot;currencies&quot;: [...]} with every currency that has at least one stored rate, ascending and without duplicates. EUR is not included unless it has a stored rate.
+acceptance:   yes
+
+## story serve-visibility
+summary:      A load that completes while the server runs is visible to the next request.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-LoadVisibility.md
+covers:       SERVE-005
+stack:        common.md, python.md, fastapi.md
+consumes:     fxrates load, GET /stats, fxrates serve
+depends:      serve-command, load-command, stats
+instructions: |
+  Guarantee that request handling holds no cache and opens a fresh view per request, so a rate loaded through `fxrates load` is returned by the next HTTP request.
+  Test in-process with cli_runner and web_client: record /stats, load a file, then read /stats again and assert the increase.
+acceptance:   yes
+
+## story effective-date
+summary:      Resolve a requested date to the latest publication on or before it.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-EffectiveDate.md
+covers:       RATES-002
+accepts:      st-005
+stack:        common.md, python.md
+provides:     rates.effective_date
+consumes:     rates.list_all, rates.list_by_date
+depends:      web-server
+instructions: |
+  Implement rates.effective_date(db, requested) returning the latest stored date &lt;= requested, or None when none exists. A string comparison on ISO dates is correct. The latest publication date comes from the same function with no bound.
+  The caller maps None to 404. Compute from rows read via the repository.
+acceptance:   yes
+
+## story rates-by-date
+summary:      Return all rates on the effective date at GET /rates/{date}.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-RatesByDate.md
+covers:       RATES-001
+accepts:      st-005
+stack:        common.md, python.md, fastapi.md
+provides:     GET /rates/{date}
+consumes:     rates.effective_date, rates.list_by_date, app_server.validation
+depends:      effective-date
+instructions: |
+  `GET /rates/{date}` returns {&quot;date&quot;: effective, &quot;requested&quot;: requested, &quot;base&quot;: &quot;EUR&quot;, &quot;rates&quot;: {code: stored text}} for every currency with a rate on the effective date.
+  No publication on or before the date gives 404. A malformed date, or a well-formed date that is not a real calendar day such as 2025-02-30, gives 422 through the shared validator.
+  Register the router so a literal `/rates/latest` can be added ahead of this parameterized route.
+acceptance:   yes
+
+## story rates-latest
+summary:      Return the latest publication at GET /rates/latest.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-RatesLatest.md
+covers:       RATES-003
+accepts:      st-005
+stack:        common.md, python.md, fastapi.md
+provides:     GET /rates/latest
+consumes:     rates.effective_date, rates.list_by_date, GET /rates/{date}
+depends:      rates-by-date
+instructions: |
+  `GET /rates/latest` returns the latest publication&#x27;s rates with &quot;requested&quot;: &quot;latest&quot;. It is registered before `/rates/{date}` so &quot;latest&quot; is not parsed as a date.
+  An empty store gives 404.
+acceptance:   yes
+
+## story eur-base
+summary:      Provide rate lookup and cross-rate computation with EUR as the implicit base of 1.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-EurBase.md
+covers:       CONVERT-003
+accepts:      st-006
+stack:        common.md, python.md
+provides:     rates.cross_rate
+consumes:     rates.effective_date, rates.list_by_date
+depends:      effective-date
+instructions: |
+  Implement rates.cross_rate(db, from_code, to_code, date) returning the exact Decimal pair (rate(to)/rate(from), unrounded) plus the stored rates. EUR has the implicit rate Decimal(1).
+  A non-EUR currency with no rate on the effective date raises a not-found error, which the route maps to 404.
+  Identical from and to give an exact ratio of 1. Never use floats. Use the decimal module with enough precision for exact intermediate values. Rounding is applied by the caller at the output boundary.
+acceptance:   yes
+
+## story convert-amount
+summary:      Convert an amount at GET /convert using exact decimals rounded half to even.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-Convert.md
+covers:       CONVERT-001
+accepts:      st-005, st-006
+stack:        common.md, python.md, fastapi.md
+provides:     GET /convert
+consumes:     rates.cross_rate, rates.effective_date, app_server.validation
+depends:      eur-base
+instructions: |
+  `GET /convert?from=&amp;to=&amp;amount=[&amp;date=]` returns {&quot;date&quot;: effective, &quot;from&quot;, &quot;to&quot;, &quot;amount&quot;: as given, &quot;rate&quot;, &quot;result&quot;}.
+  `rate` is rate(to)/rate(from) rounded half to even to six decimals and written with six decimals, as a string.
+  `result` is amount * rate(to) / rate(from), computed exactly from the stored rates and not from the rounded rate. It is rounded half to even to two decimals and written with two decimals, as a string. An amount of 0 gives &quot;0.00&quot; with the same rate.
+  Same-currency conversion gives rate &quot;1.000000&quot; and a result equal to the amount rounded to two decimals.
+  A missing required parameter or a malformed amount gives 422. No publication on or before the date gives 404, and so does a non-EUR currency with no rate on the effective date.
+acceptance:   yes
+
+## story convert-latest
+summary:      Convert on the latest publication when no date is given.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-ConvertLatest.md
+covers:       CONVERT-002
+accepts:      st-005
+stack:        common.md, python.md, fastapi.md
+consumes:     GET /convert
+depends:      convert-amount
+instructions: |
+  Without `date`, GET /convert uses the latest publication date, and the response `date` field is that date. An empty store gives 404.
+acceptance:   yes
+
+## story history-summary
+summary:      Summarize a currency&#x27;s history at GET /history/{code}.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-History.md
+covers:       HIST-001
+accepts:      st-006
+stack:        common.md, python.md, fastapi.md
+provides:     GET /history/{code}
+consumes:     rates.list_by_currency, app_server.validation
+depends:      web-server
+instructions: |
+  `GET /history/{code}[?start=][&amp;end=]` returns {&quot;currency&quot;, &quot;base&quot;: &quot;EUR&quot;, &quot;count&quot;, &quot;min&quot;, &quot;max&quot;, &quot;mean&quot;, &quot;points&quot;: [{&quot;date&quot;, &quot;rate&quot;}]} for publication dates from start through end inclusive, ascending.
+  min and max are the stored text of the smallest and largest rate by Decimal value. mean is the exact mean rounded half to even to six decimals, written with six decimals, as a string. Rates in points are stored text.
+  Use db.rates.list_by_currency with the optional bounds. A malformed start or end gives 422.
+acceptance:   yes
+
+## story history-empty
+summary:      Return an empty history when no points match, including when start is after end.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-HistoryEmpty.md
+covers:       HIST-002
+stack:        common.md, python.md, fastapi.md
+consumes:     GET /history/{code}
+depends:      history-summary
+instructions: |
+  With no matching points, the response is 200 with count 0, min, max and mean null, and points []. This holds when `start` is after `end`.
+  The currency must still have a stored rate, otherwise 404 applies, which is owned by the history-unknown story.
+acceptance:   yes
+
+## story history-unknown
+summary:      Refuse history for a currency with no stored rate.
+type:         service
+kind:         capability
+phase:        2
+implements:   FEATURE-HistoryUnknown.md
+covers:       HIST-003
+accepts:      st-007
+stack:        common.md, python.md, fastapi.md
+consumes:     GET /history/{code}
+depends:      history-summary
+instructions: |
+  A currency with no stored rate at all gives 404. This includes EUR, which has an implicit rate but no stored rows, and a currency such as HRK that has only N/A values.
+  A currency that has stored rates but none in the requested range is not a 404. It returns the empty history.
+acceptance:   yes
+
+## story request-validation
+summary:      Refuse malformed requests with 422 and confirm unknown currencies give 404 across the API.
+type:         service
+kind:         integration
+phase:        3
+implements:   FEATURE-RequestValidation.md
+covers:       VALID-001
+accepts:      st-007
+stack:        common.md, python.md, fastapi.md
+consumes:     GET /rates/{date}, GET /convert, GET /history/{code}, app_server.validation
+depends:      rates-by-date, convert-amount, history-summary
+instructions: |
+  Verify that each route uses the shared validators and fix any route that does not. Cover:
+  - a malformed or impossible date in a path or query gives 422;
+  - a malformed or missing amount gives 422;
+  - a missing required query parameter gives 422;
+  - an unknown currency gives 404, not 422.
+  Do not weaken any status code from the earlier stories.
+acceptance:   yes
+
+## story cli-usage
+summary:      Refuse usage errors with exit code 2.
+type:         service
+kind:         capability
+phase:        3
+implements:   FEATURE-CliUsage.md
+covers:       CLI-001
+stack:        common.md, python.md, cli.md
+consumes:     fxrates init, fxrates load, fxrates fetch, fxrates serve, cli.main
+depends:      init-command, load-command, fetch-download, serve-command
+instructions: |
+  Exit 2, with nothing on stdout and one stderr diagnostic, for these cases:
+  - no command;
+  - an unknown command;
+  - the wrong argument count for init, load, fetch or serve;
+  - `serve --port` with a non-integer.
+  Verify every registered command and fix any that does not follow the convention.
+acceptance:   yes
+
+## story cli-help
+summary:      Provide help text for every command.
+type:         service
+kind:         capability
+phase:        3
+implements:   FEATURE-CliHelp.md
+covers:       CLI-002
+stack:        common.md, python.md, cli.md
+consumes:     fxrates init, fxrates load, fxrates fetch, fxrates serve
+depends:      cli-usage
+instructions: |
+  `fxrates --help` and `fxrates &lt;command&gt; --help` for init, load, fetch and serve each print defined, non-empty help text on stdout and exit 0.
+  Help must never open the database or the network.
+acceptance:   yes
+
+## story quality-offline
+summary:      Ensure bin/test.sh runs the whole offline pytest suite and exits zero.
+type:         service
+kind:         test harness
+phase:        3
+implements:   FEATURE-OfflineTests.md
+covers:       QUALITY-001
+accepts:      st-002, st-009
+stack:        common.md, python.md
+consumes:     bin/test.sh
+depends:      cli-help, fetch-failure, load-unreadable, serve-visibility, currencies, stats, request-validation, rates-latest, convert-latest, history-empty, history-unknown
+instructions: |
+  Confirm that the test suite covers each command, each load rule, each endpoint, the effective-date rule, rounding, and each error status, using isolated initialized stores and a stubbed fetch.
+  Add an autouse fixture that denies non-loopback socket connections, so the suite passes with network access denied.
+  Tests initialize their stores through the application init or persistence initializer and never delete or replace the configured working database.
+  `sh bin/test.sh` must exit 0.
+acceptance:   yes
+
+## story verification
+summary:      Terminal gate: the supplied grader passes against the completed application.
+type:         feature
+kind:         integration
+phase:        3
+implements:   VERIFICATION.md
+covers:       QUALITY-002
+accepts:      st-001
+stack:        common.md
+depends:      quality-offline
+instructions: |
+  Assembly and intent only. Run the unfiltered `sh sources/run.sh` from the application root as the one full-suite check, and assert exit 0. Print its output first.
+  Do not modify, read from application code, or substitute anything under sources/. Fix failures in the owning application code.
+acceptance:   yes
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT DECISIONS.json ===
+[
+  {
+    &quot;id&quot;: &quot;Q-001&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-EffectiveDate.md&quot;,
+    &quot;story&quot;: &quot;effective-date&quot;,
+    &quot;title&quot;: &quot;How to find the effective date&quot;,
+    &quot;description&quot;: &quot;The repository offers get, list, create, update, upsert and delete, with no aggregate or max query. Options: add a bounded list operation, or read the dates from list_all and pick the maximum date not after the request.&quot;,
+    &quot;options&quot;: [
+      { &quot;value&quot;: &quot;list_all&quot;, &quot;label&quot;: &quot;Derive from rates.list_all&quot; },
+      { &quot;value&quot;: &quot;bounded_list&quot;, &quot;label&quot;: &quot;Add a date-bounded list operation&quot; }
+    ],
+    &quot;system_choice&quot;: &quot;list_all&quot;
+  },
+  {
+    &quot;id&quot;: &quot;Q-002&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-WebServer.md&quot;,
+    &quot;story&quot;: &quot;web-server&quot;,
+    &quot;title&quot;: &quot;Where shared request validators live&quot;,
+    &quot;description&quot;: &quot;The 422 rules for dates and amounts apply to several routes. Options: validate inline per route, or provide shared types in the web-server foundation that each route story uses and VALID-001 verifies.&quot;,
+    &quot;options&quot;: [
+      { &quot;value&quot;: &quot;shared&quot;, &quot;label&quot;: &quot;Shared validators in app_server.validation&quot; },
+      { &quot;value&quot;: &quot;inline&quot;, &quot;label&quot;: &quot;Per-route validation&quot; }
+    ],
+    &quot;system_choice&quot;: &quot;shared&quot;
+  },
+  {
+    &quot;id&quot;: &quot;Q-003&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-Fetch.md&quot;,
+    &quot;story&quot;: &quot;fetch-download&quot;,
+    &quot;title&quot;: &quot;Download timeout for fetch&quot;,
+    &quot;description&quot;: &quot;The sources state that a failed download exits 1 but give no timeout. An unbounded request could hang the command. Options: no timeout, or a finite timeout on the urllib request.&quot;,
+    &quot;options&quot;: [
+      { &quot;value&quot;: &quot;finite_60s&quot;, &quot;label&quot;: &quot;Finite 60 second timeout&quot; },
+      { &quot;value&quot;: &quot;none&quot;, &quot;label&quot;: &quot;No explicit timeout&quot; }
+    ],
+    &quot;system_choice&quot;: &quot;finite_60s&quot;
+  },
+  {
+    &quot;id&quot;: &quot;Q-004&quot;,
+    &quot;type&quot;: &quot;choice&quot;,
+    &quot;severity&quot;: &quot;low&quot;,
+    &quot;blueprint&quot;: &quot;FEATURE-RatesLatest.md&quot;,
+    &quot;story&quot;: &quot;rates-latest&quot;,
+    &quot;title&quot;: &quot;Route order for /rates/latest&quot;,
+    &quot;description&quot;: &quot;A literal /rates/latest route conflicts with the parameterized /rates/{date}. If the parameterized route is matched first, &#x27;latest&#x27; would be validated as a date and give 422.&quot;,
+    &quot;options&quot;: [
+      { &quot;value&quot;: &quot;literal_first&quot;, &quot;label&quot;: &quot;Register /rates/latest before /rates/{date}&quot; },
+      { &quot;value&quot;: &quot;date_first&quot;, &quot;label&quot;: &quot;Register /rates/{date} first and special-case latest&quot; }
+    ],
+    &quot;system_choice&quot;: &quot;literal_first&quot;
+  }
+]
+=== END ARTIFACT ===</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+The load command already maps `OSError` (missing path, directory) to exit 1. The gap is the undecodable-file branch, which currently returns exit 3 and must return 1 per the spec. I'll check the test runner and baseline before editing.Baseline is 151 passing. Now I'll move the undecodable-file case to the operational path.Now I'll update the existing non-UTF-8 test, which pinned the old exit 3 behavior, and add the read-failure tests the spec calls for.The unreadable-file path now exits 1 with one stderr line, and the full suite passes (154 tests, up from 151).
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- fxrates_app/commands.py
+- tests/test_load_command.py
+
+SUMMARY:
+- `fxrates_app/commands.py`: `load()` now raises `OperationalError` for a `UnicodeDecodeError` instead of printing and returning exit 3. Missing paths and directories already went through the `OSError` branch to exit 1. All three read failures now exit 1 with empty stdout and one stderr line, before any store is opened. Exit 3 is still used for validation rejections.
+- `tests/test_load_command.py`: the existing `test_non_utf8_file_is_rejected_with_exit_three` asserted the old behavior, so I changed it to expect exit 1. I added tests for undecodable bytes, a missing file, and a directory path. Each checks the exit status, empty stdout, one stderr line, and that no rows are stored by reading them back through `open_database`.
+
+Checks run:
+- `.venv/bin/python -m pytest -q` in the build directory: 154 passed (baseline was 151 passed before the change).
+- Ran `cli_runner("load", ...)` directly against undecodable bytes, a missing path, and a directory. Results: exit 1, empty stdout, one stderr line each.
+
+Not run: `sh bin/test.sh` (it writes a log under `data/logs/`; the pytest run covers the same tests) and `sh sources/run.sh` (terminal story, not part of this block). Nothing was committed, per the build rules. `sources/` and the protected Drydock paths were not touched.
+
+BLOCKERS: none

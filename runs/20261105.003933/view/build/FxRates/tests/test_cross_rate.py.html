@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_cross_rate.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_cross_rate.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_cross_rate.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;``cross_rate``: exact ratios with EUR as the implicit base of 1, read from a per-test store.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from decimal import Decimal, localcontext
+from pathlib import Path
+
+import pytest
+
+from fxrates_app.config import database_dsn
+from fxrates_app.crossrate import RateNotFound, cross_rate
+from persistence import Database, initialize_database
+
+
+@pytest.fixture
+def db(database_env: Callable[..., None], tmp_path: Path) -&gt; Iterator[Database]:
+    database_env(path=str(tmp_path / &quot;crossrate.db&quot;))
+    database = initialize_database(database_dsn())
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+def _seed(db: Database, day: str, rates: dict[str, str]) -&gt; None:
+    for code, text in rates.items():
+        db.rates.replace_rate(date=day, currency=code, rate=text)
+
+
+def test_ratio_is_to_rate_divided_by_from_rate_from_stored_text(db: Database) -&gt; None:
+    _seed(db, &quot;2995-02-09&quot;, {&quot;ZZA&quot;: &quot;3&quot;, &quot;ZZB&quot;: &quot;5.5&quot;})
+
+    result = cross_rate(db, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;2995-02-10&quot;)
+
+    assert result.date == &quot;2995-02-09&quot;
+    assert result.from_rate == Decimal(&quot;3&quot;)
+    assert result.to_rate == Decimal(&quot;5.5&quot;)
+    assert isinstance(result.ratio, Decimal)
+    with localcontext() as context:
+        context.prec = 60
+        expected = Decimal(&quot;5.5&quot;) / Decimal(&quot;3&quot;)
+    assert result.ratio.quantize(Decimal(&quot;1e-12&quot;)) == expected.quantize(Decimal(&quot;1e-12&quot;))
+
+
+def test_ratio_is_not_rounded_and_keeps_more_than_six_places(db: Database) -&gt; None:
+    _seed(db, &quot;2995-02-11&quot;, {&quot;ZZA&quot;: &quot;3&quot;, &quot;ZZB&quot;: &quot;1&quot;})
+
+    result = cross_rate(db, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;2995-02-11&quot;)
+
+    assert result.ratio &gt; Decimal(&quot;0.333333&quot;)
+    assert result.ratio &lt; Decimal(&quot;0.3333334&quot;)
+
+
+def test_eur_as_from_currency_has_implicit_rate_one_and_gives_the_other_rate(db: Database) -&gt; None:
+    _seed(db, &quot;2995-03-09&quot;, {&quot;ZZA&quot;: &quot;4&quot;})
+
+    result = cross_rate(db, &quot;EUR&quot;, &quot;ZZA&quot;, &quot;2995-03-09&quot;)
+
+    assert result.from_rate == Decimal(1)
+    assert result.to_rate == Decimal(&quot;4&quot;)
+    assert result.ratio == Decimal(&quot;4&quot;)
+
+
+def test_eur_as_to_currency_gives_the_reciprocal_of_the_stored_rate(db: Database) -&gt; None:
+    _seed(db, &quot;2995-03-09&quot;, {&quot;ZZA&quot;: &quot;4&quot;})
+
+    result = cross_rate(db, &quot;ZZA&quot;, &quot;EUR&quot;, &quot;2995-03-09&quot;)
+
+    assert result.from_rate == Decimal(&quot;4&quot;)
+    assert result.to_rate == Decimal(1)
+    with localcontext() as context:
+        context.prec = 60
+        expected = Decimal(1) / Decimal(&quot;4&quot;)
+    assert result.ratio.quantize(Decimal(&quot;1e-12&quot;)) == expected.quantize(Decimal(&quot;1e-12&quot;))
+
+
+def test_identical_stored_currencies_have_exact_ratio_one(db: Database) -&gt; None:
+    _seed(db, &quot;2995-04-09&quot;, {&quot;ZZA&quot;: &quot;7.123&quot;})
+
+    assert cross_rate(db, &quot;ZZA&quot;, &quot;ZZA&quot;, &quot;2995-04-09&quot;).ratio == Decimal(1)
+
+
+def test_identical_eur_currencies_have_exact_ratio_one(db: Database) -&gt; None:
+    _seed(db, &quot;2995-04-09&quot;, {&quot;ZZA&quot;: &quot;7.123&quot;})
+
+    assert cross_rate(db, &quot;EUR&quot;, &quot;EUR&quot;, &quot;2995-04-09&quot;).ratio == Decimal(1)
+
+
+def test_none_date_uses_the_latest_publication(db: Database) -&gt; None:
+    _seed(db, &quot;2995-06-01&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+    _seed(db, &quot;2995-06-02&quot;, {&quot;ZZA&quot;: &quot;8&quot;})
+
+    result = cross_rate(db, &quot;EUR&quot;, &quot;ZZA&quot;, None)
+
+    assert result.date == &quot;2995-06-02&quot;
+    assert result.ratio == Decimal(&quot;8&quot;)
+
+
+def test_requested_date_before_the_newer_publication_uses_the_older_one(db: Database) -&gt; None:
+    _seed(db, &quot;2995-06-01&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+    _seed(db, &quot;2995-06-03&quot;, {&quot;ZZA&quot;: &quot;8&quot;})
+
+    result = cross_rate(db, &quot;EUR&quot;, &quot;ZZA&quot;, &quot;2995-06-02&quot;)
+
+    assert result.date == &quot;2995-06-01&quot;
+    assert result.ratio == Decimal(&quot;2&quot;)
+
+
+def test_non_eur_currency_missing_on_the_effective_date_raises_rate_not_found(db: Database) -&gt; None:
+    _seed(db, &quot;2995-05-09&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+
+    with pytest.raises(RateNotFound):
+        cross_rate(db, &quot;ZZA&quot;, &quot;ZZQ&quot;, &quot;2995-05-09&quot;)
+
+
+def test_missing_source_currency_raises_rate_not_found_in_either_direction(db: Database) -&gt; None:
+    _seed(db, &quot;2995-05-09&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+
+    with pytest.raises(RateNotFound):
+        cross_rate(db, &quot;ZZQ&quot;, &quot;ZZA&quot;, &quot;2995-05-09&quot;)
+
+
+def test_eur_to_a_missing_currency_raises_rate_not_found(db: Database) -&gt; None:
+    _seed(db, &quot;2995-05-09&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+
+    with pytest.raises(RateNotFound):
+        cross_rate(db, &quot;EUR&quot;, &quot;ZZQ&quot;, &quot;2995-05-09&quot;)
+
+
+def test_a_date_before_every_publication_raises_rate_not_found(db: Database) -&gt; None:
+    _seed(db, &quot;2995-05-09&quot;, {&quot;ZZA&quot;: &quot;2&quot;})
+
+    with pytest.raises(RateNotFound):
+        cross_rate(db, &quot;ZZA&quot;, &quot;EUR&quot;, &quot;1900-01-01&quot;)
+
+
+def test_an_empty_store_raises_rate_not_found_for_the_latest_publication(db: Database) -&gt; None:
+    with pytest.raises(RateNotFound):
+        cross_rate(db, &quot;EUR&quot;, &quot;ZZA&quot;, None)
+</pre></article>
+</main>
+</body>
+</html>

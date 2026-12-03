@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-HistoryEmpty.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-HistoryEmpty.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-HistoryEmpty.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 935df9d7-1d23-4584-871d-3b2142518bd2 drydock_core_id: 935df9d7-1d23-4584-871d-3b2142518bd2</p>
+<hr>
+<h1>FEATURE: History Empty</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Return an empty history summary when no stored point of a known currency matches the period.</td></tr><tr><td>Depends On</td><td>FEATURE-History.md</td></tr><tr><td>Consumes</td><td>GET /history/{code}</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>When a currency has stored rates but none fall within the requested period, <code>GET /history/{code}</code> responds 200 with <code>count</code> 0, <code>min</code>, <code>max</code> and <code>mean</code> null, and <code>points</code> an empty list. This includes a <code>start</code> that is after <code>end</code>.</p>
+<h2>Behavior</h2>
+<ul><li>Empty period: 200, <code>count</code> 0, <code>min</code>/<code>max</code>/<code>mean</code> null, <code>points</code> <code>[]</code>.</li><li><code>start</code> after <code>end</code>: the same empty body with status 200, not 422.</li><li>A currency with no stored rate at all is not this case; it gives 404 under <code>FEATURE-HistoryUnknown.md</code>.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-History.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC history-empty-after-range ===<br>Intent: A known currency whose stored points all precede the requested start returns the empty summary with status 200.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>currency = &quot;ZZK&quot; stored_date = &quot;2999-06-01&quot; start = &quot;2999-12-01&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=stored_date, currency=currency, rate=&quot;4.5&quot;)</p>
+<p>client = web_client() response = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: start}) assert response.status_code == 200 body = response.json() assert body[&quot;currency&quot;] == currency assert body[&quot;count&quot;] == 0 assert body[&quot;min&quot;] is None assert body[&quot;max&quot;] is None assert body[&quot;mean&quot;] is None assert body[&quot;points&quot;] == [] === END AC history-empty-after-range ===</p>
+<p>=== AC history-empty-start-after-end ===<br>Intent: With start later than end, a known currency whose points lie inside both dates still returns the empty summary with status 200.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>currency = &quot;ZZL&quot; start = &quot;2999-07-20&quot; end = &quot;2999-07-10&quot;</p>
+<p>with db_session() as db: for d in (&quot;2999-07-12&quot;, &quot;2999-07-15&quot;, &quot;2999-07-18&quot;): db.rates.replace_rate(date=d, currency=currency, rate=&quot;6.5&quot;)</p>
+<p>client = web_client() response = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: start, &quot;end&quot;: end}) assert response.status_code == 200 body = response.json() assert body[&quot;count&quot;] == 0 assert body[&quot;min&quot;] is None assert body[&quot;max&quot;] is None assert body[&quot;mean&quot;] is None assert body[&quot;points&quot;] == [] === END AC history-empty-start-after-end ===</p>
+<p>=== AC history-empty-before-range ===<br>Intent: An end bound earlier than every stored point of a known currency returns the empty summary with status 200.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>currency = &quot;ZZM&quot; end = &quot;2999-01-01&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2999-08-01&quot;, currency=currency, rate=&quot;8.5&quot;)</p>
+<p>client = web_client() response = client.get(f&quot;/history/{currency}&quot;, params={&quot;end&quot;: end}) assert response.status_code == 200 body = response.json() assert body[&quot;count&quot;] == 0 assert body[&quot;points&quot;] == [] === END AC history-empty-before-range ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>An empty period for a known currency is never a 404.</li><li>Do not hardcode a currency or a date; the known currency is determined from stored rates.</li></ul></article>
+</main>
+</body>
+</html>

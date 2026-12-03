@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_config.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_config.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_config.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Behavior of the database location resolution in fxrates_app.config.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from fxrates_app.config import database_dsn
+
+
+def test_database_url_wins_over_database_path(database_env: Callable[..., None]) -&gt; None:
+    database_env(url=&quot;primary.db&quot;, path=&quot;fallback.db&quot;)
+
+    assert database_dsn() == &quot;primary.db&quot;
+
+
+def test_database_path_used_when_database_url_unset(database_env: Callable[..., None]) -&gt; None:
+    database_env(path=&quot;fallback.db&quot;)
+
+    assert database_dsn() == &quot;fallback.db&quot;
+
+
+def test_default_path_used_when_both_unset(database_env: Callable[..., None]) -&gt; None:
+    database_env()
+
+    assert database_dsn() == &quot;data/app.db&quot;
+
+
+def test_empty_database_url_is_skipped(database_env: Callable[..., None]) -&gt; None:
+    database_env(url=&quot;&quot;, path=&quot;fallback.db&quot;)
+
+    assert database_dsn() == &quot;fallback.db&quot;
+
+
+def test_empty_database_path_is_skipped(database_env: Callable[..., None]) -&gt; None:
+    database_env(url=&quot;&quot;, path=&quot;&quot;)
+
+    assert database_dsn() == &quot;data/app.db&quot;
+
+
+def test_sqlite_url_is_returned_unchanged(database_env: Callable[..., None]) -&gt; None:
+    database_env(url=&quot;sqlite://primary.db&quot;, path=&quot;fallback.db&quot;)
+
+    assert database_dsn() == &quot;sqlite://primary.db&quot;
+
+
+def test_absolute_path_is_returned_unchanged(database_env: Callable[..., None]) -&gt; None:
+    database_env(path=&quot;/var/lib/fxrates/app.db&quot;)
+
+    assert database_dsn() == &quot;/var/lib/fxrates/app.db&quot;
+
+
+def test_resolution_reads_environment_at_call_time(database_env: Callable[..., None]) -&gt; None:
+    database_env()
+    first = database_dsn()
+
+    database_env(path=&quot;later.db&quot;)
+
+    assert first == &quot;data/app.db&quot;
+    assert database_dsn() == &quot;later.db&quot;
+</pre></article>
+</main>
+</body>
+</html>

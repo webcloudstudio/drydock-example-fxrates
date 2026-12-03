@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/evidence/block-2.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/evidence/block-2.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/evidence/block-2.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 2 · Foundational (block-2)</h1>
+<ul><li>block type: block</li><li>date: 2026-11-04</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 14529</li><li>execution id: 20261105.035938.106Z-562ce859</li></ul>
+<h2>Stories built</h2>
+<ul><li>Declare the rates schema and generated persistence operations. (persistence-foundation) [story]</li><li>Establish the fxrates executable and in-process CLI runner interface. (cli-foundation) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>DATABASE.md#1069cd83-46a9-57ee-bf2c-cabd95f6224b: python-package=pytest; scope=test; authorization=existing Target environment</li><li>DATABASE.md#f3c2280c-7f06-59ec-a20d-f4cd8239d9e8: python-package=pytest; scope=test; authorization=existing Target environment</li><li>DATABASE.md#a100fd53-fbda-5ce9-a542-fd2e84d7d5d9: python-package=pytest; scope=test; authorization=existing Target environment</li><li>FEATURE-CLI-Foundation.md#9f5ca040-de44-5fcf-ba35-cd67ad29696a: python-package=pytest; scope=test; authorization=existing Target environment</li><li>FEATURE-CLI-Foundation.md#d3aca8e1-d851-5ce8-abc7-94fb71969957: python-package=pytest; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 812)</li><li>compass: COMPASS.md (SP 752)</li><li>implements: DATABASE.md (SP 1596)</li><li>stack: persistence.md (SP 5007)</li><li>stack: sqlite.md (SP 2725)</li><li>implements: FEATURE-CLI-Foundation.md (SP 530)</li><li>context: ARCHITECTURE_compact.md (SP 177)</li><li>context: DATABASE.md (SP 1596)</li><li>stack: common_compact.md (SP 1079)</li><li>stack: cli.md (SP 1755)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>cli/<strong>init</strong>.py</li><li>cli/<strong>main</strong>.py</li><li>cli/commands.py</li><li>cli/parser.py</li><li>cli/testing.py</li><li>data/app.db-shm</li><li>data/app.db-wal</li><li>fxrates</li><li>tests/test_cli_foundation.py</li><li>tests/test_rates_persistence_foundation.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>RED: 1069cd83-46a9-57ee-bf2c-cabd95f6224b (DATABASE.md)</li></ul>
+<p>intent: The generated get operation retrieves a rate by its unique date and currency key after it has been stored. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: f3c2280c-7f06-59ec-a20d-f4cd8239d9e8 (DATABASE.md)</li></ul>
+<p>intent: The generated list operation returns stored rates in ascending date and currency order and preserves the supplied rate text. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: a100fd53-fbda-5ce9-a542-fd2e84d7d5d9 (DATABASE.md)</li></ul>
+<p>intent: The generated upsert operation atomically replaces the stored text for an existing date and currency key. error: foundation not built: <code>persistence</code> is the package the database foundation (postgres.md, sqlite.md) builds, and the build directory has no <code>persistence/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: 9f5ca040-de44-5fcf-ba35-cd67ad29696a (FEATURE-CLI-Foundation.md)</li></ul>
+<p>intent: The root executable exists and the CLI main and in-process runner expose their declared interfaces. error: foundation not built: <code>cli</code> is the package the cli foundation (cli.md) builds, and the build directory has no <code>cli/</code>. The criterion exercises the built application, so it was not run.</p>
+<ul><li>RED: d3aca8e1-d851-5ce8-abc7-94fb71969957 (FEATURE-CLI-Foundation.md)</li></ul>
+<p>intent: The in-process runner returns an exit code and captured output streams for a command invocation. error: foundation not built: <code>cli</code> is the package the cli foundation (cli.md) builds, and the build directory has no <code>cli/</code>. The criterion exercises the built application, so it was not run.</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: 1069cd83-46a9-57ee-bf2c-cabd95f6224b (DATABASE.md)</li></ul>
+<p>intent: The generated get operation retrieves a rate by its unique date and currency key after it has been stored. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.034406/build/FxRates/.git/drydock-candidates/951d9b17-aadd-442a-9ed4-20803b6bad14/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: f3c2280c-7f06-59ec-a20d-f4cd8239d9e8 (DATABASE.md)</li></ul>
+<p>intent: The generated list operation returns stored rates in ascending date and currency order and preserves the supplied rate text. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.034406/build/FxRates/.git/drydock-candidates/951d9b17-aadd-442a-9ed4-20803b6bad14/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: a100fd53-fbda-5ce9-a542-fd2e84d7d5d9 (DATABASE.md)</li></ul>
+<p>intent: The generated upsert operation atomically replaces the stored text for an existing date and currency key. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.034406/build/FxRates/.git/drydock-candidates/951d9b17-aadd-442a-9ed4-20803b6bad14/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 9f5ca040-de44-5fcf-ba35-cd67ad29696a (FEATURE-CLI-Foundation.md)</li></ul>
+<p>intent: The root executable exists and the CLI main and in-process runner expose their declared interfaces. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.034406/build/FxRates/.git/drydock-candidates/951d9b17-aadd-442a-9ed4-20803b6bad14/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: d3aca8e1-d851-5ce8-abc7-94fb71969957 (FEATURE-CLI-Foundation.md)</li></ul>
+<p>intent: The in-process runner returns an exit code and captured output streams for a command invocation. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.034406/build/FxRates/.git/drydock-candidates/951d9b17-aadd-442a-9ed4-20803b6bad14/application/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Build summary</h2>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li><code>cli/__init__.py</code></li><li><code>cli/__main__.py</code></li><li><code>cli/commands.py</code></li><li><code>cli/parser.py</code></li><li><code>cli/testing.py</code></li><li><code>fxrates</code></li><li><code>tests/test_cli_foundation.py</code></li><li><code>tests/test_rates_persistence_foundation.py</code></li></ul>
+<p>SUMMARY: Added the executable and in-process CLI runner, with parsing and dispatch separated. The generated persistence files already matched the rates schema and operations, so I left them unchanged. Verified with <code>.venv/bin/pytest -q</code>: <strong>12 passed</strong>.</p>
+<p>BLOCKERS:</p>
+<ul><li>None.</li></ul></article>
+</main>
+</body>
+</html>

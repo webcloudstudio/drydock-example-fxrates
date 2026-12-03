@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-Health.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-Health.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-Health.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 345fe6ee-298d-4c78-9c24-10907bd26263 drydock_core_id: 345fe6ee-298d-4c78-9c24-10907bd26263</p>
+<hr>
+<h1>FEATURE: Health</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Answer the liveness check GET /health without touching the database.</td></tr><tr><td>Depends On</td><td>FEATURE-WebServer.md</td></tr><tr><td>Provides</td><td>GET /health</td></tr><tr><td>Consumes</td><td>app_server.create_app</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>GET /health</code> tells a caller that the service is up. The harness polls it to learn when <code>fxrates serve</code> is ready.</p>
+<h2>Behavior</h2>
+<ul><li><code>GET /health</code> returns status 200 with the JSON body <code>{&quot;status&quot;: &quot;ok&quot;}</code>.</li><li>The handler never opens the database. It answers even when the selected store is missing.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by DATABASE.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC health-ok ===<br>Intent: GET /health answers 200 with a JSON body whose status is ok, read back as parsed JSON.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() response = client.get(&quot;/health&quot;) assert response.status_code == 200 body = response.json() assert body == {&quot;status&quot;: &quot;ok&quot;} === END AC health-ok ===</p>
+<p>=== AC health-no-database ===<br>Intent: Health does not open the store, so it answers 200 even when DATABASE_URL names a database that does not exist.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from drydock_acceptance import database_environment from app_server.testing import web_client</p>
+<p>with database_environment(url=&quot;missing/app.db&quot;) as root: client = web_client() response = client.get(&quot;/health&quot;) assert response.status_code == 200 assert response.json() == {&quot;status&quot;: &quot;ok&quot;} assert not (root / &quot;missing&quot;).exists() === END AC health-no-database ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>The health handler must not read or write the database.</li><li>The health response body contains only the <code>status</code> key.</li></ul></article>
+</main>
+</body>
+</html>

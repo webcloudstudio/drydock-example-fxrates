@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-EcbParser.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-EcbParser.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-EcbParser.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 430ad8e0-88ca-404b-9610-869ab62101c9 drydock_core_id: 430ad8e0-88ca-404b-9610-869ab62101c9</p>
+<hr>
+<h1>FEATURE: ECB Parser</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Parse and fully validate an ECB history CSV before any write.</td></tr><tr><td>Depends On</td><td>ARCHITECTURE.md</td></tr><tr><td>Provides</td><td>ecb.parse_history</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Turn the text of an ECB history file into the rate entries to store, or reject the whole file. The parser is a pure function with no database access.</p>
+<h2>Interface</h2>
+<ul><li>Module <code>ecb</code> exports <code>parse_history(text: str)</code> and <code>RejectedFile</code>, an <code>Exception</code> subclass.</li><li><code>parse_history</code> returns an object with two attributes:<ul><li><code>entries</code>: a list of <code>(date, currency, rate)</code> tuples, one for every non-<code>N/A</code> value. The rate is</li></ul></li></ul>
+<p>the published text, kept verbatim, so <code>0.943</code> never becomes <code>0.9430</code>.</p>
+<ul><li><code>dates</code>: the number of dates with at least one stored rate.</li></ul>
+<ul><li>A valid header with no data rows returns no entries and zero dates.</li></ul>
+<h2>Rules</h2>
+<ol><li>The file is CSV, read with the <code>csv</code> module. The header&#x27;s first field is <code>Date</code> and every other</li></ol>
+<p>field is a three-letter uppercase currency code. The empty last field that the ECB&#x27;s trailing comma produces is ignored.</p>
+<ol><li>Each row is a date (<code>YYYY-MM-DD</code>, a real calendar date, not repeated within the file) followed by</li></ol>
+<p>one value per currency.</p>
+<ol><li>The value <code>N/A</code> means no rate, and no entry is produced for it. Any other value must match</li></ol>
+<p><code>[0-9]+(\.[0-9]+)?</code> and be nonzero.</p>
+<ol><li>The whole text is checked before anything is returned. A row with the wrong field count, an</li></ol>
+<p>invalid or repeated date, or an invalid value raises <code>RejectedFile</code>, as does an invalid header.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC parse-valid-verbatim ===<br>Intent: Every non-N/A value becomes an entry with its published text kept verbatim, N/A produces no entry, and dates counts only dates with at least one rate. The expected entries are derived from the same rows that build the input.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io</p>
+<p>from ecb import parse_history</p>
+<p>currencies = [&quot;USD&quot;, &quot;JPY&quot;, &quot;HRK&quot;] rows = [ [&quot;2025-01-30&quot;, &quot;1.0403&quot;, &quot;160.30&quot;, &quot;N/A&quot;], [&quot;2025-01-29&quot;, &quot;0.943&quot;, &quot;161.5&quot;, &quot;N/A&quot;], [&quot;2025-01-28&quot;, &quot;N/A&quot;, &quot;N/A&quot;, &quot;N/A&quot;], ]</p>
+<p>buffer = io.StringIO() writer = csv.writer(buffer, lineterminator=&quot;\n&quot;) writer.writerow([&quot;Date&quot;] + currencies + [&quot;&quot;]) for row in rows: writer.writerow(row + [&quot;&quot;]) text = buffer.getvalue()</p>
+<p>expected = { (row[0], currency, value) for row in rows for currency, value in zip(currencies, row[1:]) if value != &quot;N/A&quot; } expected_dates = len({row[0] for row in rows if any(v != &quot;N/A&quot; for v in row[1:])})</p>
+<p>result = parse_history(text) entries = list(result.entries) assert len(entries) == len(expected) assert set(entries) == expected assert result.dates == expected_dates === END AC parse-valid-verbatim ===</p>
+<p>=== AC parse-header-only ===<br>Intent: A valid header with no data rows is a valid file that yields no entries and zero dates.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io</p>
+<p>from ecb import parse_history</p>
+<p>buffer = io.StringIO() writer = csv.writer(buffer, lineterminator=&quot;\n&quot;) writer.writerow([&quot;Date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;]) text = buffer.getvalue()</p>
+<p>result = parse_history(text) assert len(list(result.entries)) == 0 assert result.dates == 0 === END AC parse-header-only ===</p>
+<p>=== AC parse-rejects-invalid ===<br>Intent: Each rule violation rejects the whole file with RejectedFile: invalid header, wrong field count, malformed or impossible date, repeated date, and values that are not nonzero decimals. A valid first row never rescues a file with a bad later row.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io</p>
+<p>from ecb import RejectedFile, parse_history</p>
+<p>assert issubclass(RejectedFile, Exception)</p>
+<p>def build(header, rows): buffer = io.StringIO() writer = csv.writer(buffer, lineterminator=&quot;\n&quot;) writer.writerow(header) for row in rows: writer.writerow(row) return buffer.getvalue()</p>
+<p>good_header = [&quot;Date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;] good_row = [&quot;2025-02-04&quot;, &quot;1.0345&quot;, &quot;160.12&quot;, &quot;&quot;]</p>
+<p>cases = { &quot;wrong first header field&quot;: ([&quot;Day&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;], [good_row]), &quot;lowercase currency&quot;: ([&quot;Date&quot;, &quot;usd&quot;, &quot;JPY&quot;, &quot;&quot;], [good_row]), &quot;four letter currency&quot;: ([&quot;Date&quot;, &quot;USDX&quot;, &quot;JPY&quot;, &quot;&quot;], [good_row]), &quot;too few fields&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;1.0274&quot;, &quot;&quot;]]), &quot;too many fields&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;, &quot;9.9&quot;]]), &quot;unpadded date&quot;: (good_header, [good_row, [&quot;2025-2-03&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;impossible date&quot;: (good_header, [good_row, [&quot;2025-02-30&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;month thirteen&quot;: (good_header, [good_row, [&quot;2025-13-01&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;repeated date&quot;: (good_header, [good_row, [&quot;2025-02-04&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;letter in value&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;1.0x&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;zero value&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;0&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;zero with decimals&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;0.000&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;negative value&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;-1.5&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;leading dot&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;.5&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;trailing dot&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;1.&quot;, &quot;159.01&quot;, &quot;&quot;]]), &quot;empty value&quot;: (good_header, [good_row, [&quot;2025-02-03&quot;, &quot;&quot;, &quot;159.01&quot;, &quot;&quot;]]), }</p>
+<p>for name, (header, rows) in cases.items(): text = build(header, rows) try: parse_history(text) except RejectedFile: continue raise AssertionError(f&quot;not rejected: {name}&quot;) === END AC parse-rejects-invalid ===</p>
+<p>=== AC parse-supplied-files ===<br>Intent: The supplied January file parses to exactly the non-N/A cells of its own rows, with 22 dates and 176 rates per INSTRUCTIONS.md, and the supplied bad file is rejected as a whole.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io</p>
+<p>from ecb import RejectedFile, parse_history</p>
+<p>with open(&quot;sources/eurofxref-hist_2025-01.csv&quot;, encoding=&quot;utf-8&quot;, newline=&quot;&quot;) as handle: text = handle.read()</p>
+<p>rows = list(csv.reader(io.StringIO(text))) header = rows[0] expected = set() dates = set() for row in rows[1:]: for index in range(1, len(header)): if header[index] and row[index] != &quot;N/A&quot;: expected.add((row[0], header[index], row[index])) dates.add(row[0])</p>
+<p>result = parse_history(text) entries = list(result.entries) assert len(entries) == len(expected) assert set(entries) == expected assert result.dates == len(dates) assert len(dates) == 22 assert len(entries) == 176 assert all(currency != &quot;HRK&quot; for _, currency, _ in entries)</p>
+<p>with open(&quot;sources/eurofxref-hist_bad.csv&quot;, encoding=&quot;utf-8&quot;, newline=&quot;&quot;) as handle: bad_text = handle.read()</p>
+<p>try: parse_history(bad_text) except RejectedFile: pass else: raise AssertionError(&quot;bad file was not rejected&quot;) === END AC parse-supplied-files ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>The parser never accesses the database.</li><li>The parser never converts a rate to a float or normalizes its text.</li><li>The parser validates the entire text before returning anything.</li></ul></article>
+</main>
+</body>
+</html>

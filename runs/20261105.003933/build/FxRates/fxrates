@@ -1,0 +1,16 @@
+#!/bin/sh
+# fxrates: command-line entry point. Activates .venv when present and hands the
+# arguments to cli.main; the return value of main becomes this process's exit status.
+set -eu
+
+ROOT=$(cd "$(dirname "$0")" && pwd)
+cd "$ROOT"
+
+if [ -f "$ROOT/.venv/bin/activate" ]; then
+    # shellcheck disable=SC1091
+    set +u
+    . "$ROOT/.venv/bin/activate"
+    set -u
+fi
+
+exec python -m cli "$@"

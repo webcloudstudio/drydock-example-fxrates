@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/commands/10-initial-build-1.stdout.log</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/commands/10-initial-build-1.stdout.log</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/commands/10-initial-build-1.stdout.log">Raw file</a></div></header>
+<article class="doc"><pre>Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+Build: FxRates
+scope: entire project
+frontier: foundation-python
+git: baseline application ffef3ea370f1
+git: baseline FxRates 5746024cfe54
+
+BLOCK block-1  name=&quot;Block 1 · Foundational&quot;  calls_max=7
+  story=foundation-python  &quot;Stand up the Python project tree, environment, test runner, and database configuration.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=7fd24e6ff763 target=d8d3035f7697
+    result=ok  rc=0  execution=20261105.005612.186Z-51ed4a7e
+    status  2/2 checks passed
+      story=foundation-python  2/2 checks passed
+        check=94f94bdb-0431-5ea8-b9ef-97cf81612edb  PASS
+        check=767acf1c-f3bd-53a0-9670-ec79ff24760f  PASS
+git: block-1 | python.md, ARCHITECTURE.md | call=1 | app=unchanged target=b8660c2b989c
+
+  DONE  story=foundation-python  state=closed/implemented  execution=20261105.005612.186Z-51ed4a7e  elapsed=12m24s
+git: block-1 | python.md, ARCHITECTURE.md | step_completed | app=unchanged target=4cdd73a9ac25
+
+  DONE  story=database  state=closed/implemented  elapsed=1m02s
+git: block-2 | DATABASE.md | step_completed | app=90f73140be26 target=ac350b9a558c
+
+BLOCK block-3  name=&quot;Block 3 · Foundational&quot;  calls_max=7
+  story=web-server  &quot;Provide the FastAPI application factory, database dependency, and shared request validators.&quot;
+  story=cli-entry  &quot;Provide the fxrates executable and the CLI dispatcher with its exit-code convention.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-3 | FEATURE-WebServer.md, FEATURE-CliEntry.md | call=1 | app=f4f0ee9a7864 target=e2e6345a1355
+    result=ok  rc=0  execution=20261105.011307.604Z-d91bf473
+    status  7/7 checks passed
+      story=cli-entry  3/3 checks passed
+        check=d0077f30-95af-5fdb-bbd0-fb85288c7079  PASS
+        check=98b86671-aec1-549c-ab2f-48d9e0257f97  PASS
+        check=596b2f0d-a8a2-508c-a753-9db9a457b97e  PASS
+      story=web-server  4/4 checks passed
+        check=033353a2-0c15-5dc4-9ad1-73e34eef6dc8  PASS
+        check=36e5479f-8da5-56d9-95ea-8503ebf5f45c  PASS
+        check=b601b8c6-3448-5a89-8ece-83402ad673e5  PASS
+        check=950d534d-431d-5b64-bcd7-e93a102fe70b  PASS
+git: block-3 | FEATURE-WebServer.md, FEATURE-CliEntry.md | call=1 | app=unchanged target=076f0f03a13e
+
+  DONE  story=web-server  state=closed/implemented  execution=20261105.011307.604Z-d91bf473  elapsed=6m07s
+git: block-3 | FEATURE-WebServer.md, FEATURE-CliEntry.md | step_completed | app=unchanged target=6340d10da8cb
+
+BLOCK block-4  name=&quot;Block 4 · Service&quot;  calls_max=7
+  story=init-command  &quot;Implement fxrates init to create missing tables and indexes and preserve existing data.&quot;
+  story=ecb-parser  &quot;Parse and fully validate an ECB history CSV before any write.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-4 | FEATURE-Init.md, FEATURE-EcbParser.md | call=1 | app=dd877bd3d268 target=172aa6c769b7
+    result=ok  rc=0  execution=20261105.012012.700Z-ed15dbe3
+    status  7/7 checks passed
+      story=ecb-parser  4/4 checks passed
+        check=0d9013d0-1ad9-539e-bbc5-d63fa851fe9d  PASS
+        check=7ec414dc-4387-5868-ac8e-d695adc51188  PASS
+        check=f818d77a-a3a7-567e-b0bc-64ec19e2d070  PASS
+        check=c115cad7-6b9b-57b2-a966-8036272d05d3  PASS
+      story=init-command  3/3 checks passed
+        check=65317994-4838-50e8-95dc-5a2b6c7f6e64  PASS
+        check=5edec6ea-c97f-5971-92dc-24099edaec6c  PASS
+        check=5f9e016b-59ef-548a-9138-7eccac40a253  PASS
+git: block-4 | FEATURE-Init.md, FEATURE-EcbParser.md | call=1 | app=unchanged target=6da33931f580
+
+  DONE  story=init-command  state=closed/implemented  execution=20261105.012012.700Z-ed15dbe3  elapsed=5m03s
+git: block-4 | FEATURE-Init.md, FEATURE-EcbParser.md | step_completed | app=unchanged target=ef21b25118c9
+
+BLOCK block-5  name=&quot;Block 5 · Service&quot;  calls_max=7
+  story=rate-storage  &quot;Store parsed rates as exact text, replacing the same date and currency, in one write pass after validation.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-5 | FEATURE-RateStorage.md | call=1 | app=c172ec063be0 target=20f0a21aef35
+    result=ok  rc=0  execution=20261105.012623.121Z-75404cf7
+    status  3/3 checks passed
+      story=rate-storage  3/3 checks passed
+        check=98711dbb-405c-5d5d-894c-ca6d4ecd447d  PASS
+        check=f168c56d-89ca-5665-838e-7163ec756299  PASS
+        check=2571bf11-629d-5fa5-93db-cee49d45a28f  PASS
+git: block-5 | FEATURE-RateStorage.md | call=1 | app=unchanged target=6d43adc30025
+
+  DONE  story=rate-storage  state=closed/implemented  execution=20261105.012623.121Z-75404cf7  elapsed=3m43s
+git: block-5 | FEATURE-RateStorage.md | step_completed | app=unchanged target=2d2ce0008cfa
+
+BLOCK block-6  name=&quot;Block 6 · Service&quot;  calls_max=7
+  story=load-command  &quot;Implement fxrates load, reporting the stored counts and exiting 3 for a rejected file.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-6 | FEATURE-LoadCommand.md | call=1 | app=bebbf5a07f77 target=a52c91c34096
+    result=ok  rc=0  execution=20261105.013110.497Z-aff9fb48
+    status  6/6 checks passed
+      story=load-command  6/6 checks passed
+        check=c9ae7540-8dc5-5246-abec-87ca48223081  PASS
+        check=6dc0fffb-3c9f-5abd-ad4e-e21fc9c5b24e  PASS
+        check=ea184623-7a14-50e5-bfc8-5ba7149178e9  PASS
+        check=e00fb378-1d9f-58d2-bece-58788d623c0e  PASS
+        check=71927b7a-ceb1-513c-9ebc-73500a94ea4f  PASS
+        check=229d6870-bdf1-573b-b108-cc284ace0a0f  PASS
+git: block-6 | FEATURE-LoadCommand.md | call=1 | app=unchanged target=aab87fcae27c
+
+  DONE  story=load-command  state=closed/implemented  execution=20261105.013110.497Z-aff9fb48  elapsed=4m42s
+git: block-6 | FEATURE-LoadCommand.md | step_completed | app=unchanged target=efe5477c520f
+
+BLOCK block-7  name=&quot;Block 7 · Service&quot;  calls_max=7
+  story=load-unreadable  &quot;Report an unreadable or missing load file as an operational failure with exit 1.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-7 | FEATURE-LoadUnreadable.md | call=1 | app=f9bc2620ec2d target=082696df8122
+    result=ok  rc=0  execution=20261105.013653.155Z-830ff51c
+    status  3/3 checks passed
+      story=load-unreadable  3/3 checks passed
+        check=881c003d-f135-5ce3-89c7-d5690a3fe7fd  PASS
+        check=8d4a928c-931b-5038-9483-07cf87eb4929  PASS
+        check=bc87f736-bd54-5775-8339-31c0c9623094  PASS
+git: block-7 | FEATURE-LoadUnreadable.md | call=1 | app=unchanged target=01001c8a3e88
+
+  DONE  story=load-unreadable  state=closed/implemented  execution=20261105.013653.155Z-830ff51c  elapsed=3m22s
+git: block-7 | FEATURE-LoadUnreadable.md | step_completed | app=unchanged target=79b04f8cf624
+
+BLOCK block-8  name=&quot;Block 8 · Service&quot;  calls_max=7
+  story=fetch-download  &quot;Implement fxrates fetch to download the ECB zip, extract the CSV, and load it as load does.&quot;
+  story=effective-date  &quot;Resolve a requested date to the latest publication on or before it.&quot;
+  story=health  &quot;Answer GET /health.&quot;
+  story=currencies  &quot;List stored currencies at GET /currencies.&quot;
+  story=stats  &quot;Report store statistics at GET /stats.&quot;
+  story=history-summary  &quot;Summarize a currency&#x27;s history at GET /history/{code}.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-8 | FEATURE-Fetch.md, FEATURE-EffectiveDate.md, FEATURE-Health.md, FEATURE-Currencies.md, FEATURE-Stats.md, FEATURE-History.md | call=1 | app=36f48a91e2cd target=9cf8f0a07d23
+    result=ok  rc=0  execution=20261105.014414.039Z-42b72c8b
+    status  19/19 checks passed
+      story=fetch-download  3/3 checks passed
+        check=9926dd62-7a72-5495-95a8-dca139cb35ea  PASS
+        check=0302c633-93dd-5e54-bd66-40b0ce8ea37b  PASS
+        check=828753ee-2694-5e44-bbbf-c80a26071c13  PASS
+      story=stats  3/3 checks passed
+        check=321be74d-f321-5fc7-97d5-ea625aae44c2  PASS
+        check=7a226434-3a7e-5229-9977-5bc7f50c4065  PASS
+        check=6592ed7e-2848-5fea-a448-cd3500e6a2c3  PASS
+      story=health  2/2 checks passed
+        check=754f3daa-ae43-5f55-b2cc-b37d6a6edcfb  PASS
+        check=5b44cf41-f7c7-57d1-8153-503e5ea1ccd9  PASS
+      story=history-summary  4/4 checks passed
+        check=c76d66e3-89c8-5104-b630-4265f6db94a0  PASS
+        check=368c35a9-1a5d-59d6-b460-d22ab196b8f7  PASS
+        check=361f41d8-2736-5a03-8849-df81e066f4c5  PASS
+        check=24512257-a714-5807-8141-f9d7c07acd5c  PASS
+      story=currencies  3/3 checks passed
+        check=78c5d221-029f-5e90-9139-1db81d5b89c6  PASS
+        check=363b00af-9b7d-5239-b080-bf2233dda059  PASS
+        check=5ac169bb-e565-5e61-90fb-450025ab689b  PASS
+      story=effective-date  4/4 checks passed
+        check=e3079616-5f2c-5338-82c3-59c3e459a7ad  PASS
+        check=860c2861-8317-5ea9-af1b-e7d1963db075  PASS
+        check=41b6f3c9-dedd-55fb-b732-c2de3dc0d05e  PASS
+        check=ab8e5bbb-c76a-5512-b1c9-c1c4db3d1fe0  PASS
+git: block-8 | FEATURE-Fetch.md, FEATURE-EffectiveDate.md, FEATURE-Health.md, FEATURE-Currencies.md, FEATURE-Stats.md, FEATURE-History.md | call=1 | app=unchanged target=282cfe5aaad4
+
+  DONE  story=fetch-download  state=closed/implemented  execution=20261105.014414.039Z-42b72c8b  elapsed=12m50s
+git: block-8 | FEATURE-Fetch.md, FEATURE-EffectiveDate.md, FEATURE-Health.md, FEATURE-Currencies.md, FEATURE-Stats.md, FEATURE-History.md | step_completed | app=unchanged target=784019521ab5
+
+BLOCK block-9  name=&quot;Block 9 · Service&quot;  calls_max=7
+  story=fetch-failure  &quot;A failed download exits 1 and leaves the store unchanged.&quot;
+  story=serve-command  &quot;Implement fxrates serve on 127.0.0.1 with uvicorn, a default port of 8000, and clean SIGTERM shutdown.&quot;
+  story=history-unknown  &quot;Refuse history for a currency with no stored rate.&quot;
+  story=history-empty  &quot;Return an empty history when no points match, including when start is after end.&quot;
+  story=rates-by-date  &quot;Return all rates on the effective date at GET /rates/{date}.&quot;
+  story=eur-base  &quot;Provide rate lookup and cross-rate computation with EUR as the implicit base of 1.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-9 | FEATURE-FetchFailure.md, FEATURE-ServeCommand.md, FEATURE-HistoryUnknown.md, FEATURE-HistoryEmpty.md, FEATURE-RatesByDate.md, FEATURE-EurBase.md | call=1 | app=1479ef834538 target=eadeda88b500
+    result=ok  rc=0  execution=20261105.015859.395Z-c292120e
+    status  24/24 checks passed
+      story=eur-base  5/5 checks passed
+        check=ca5feb86-c583-5928-9386-8c62d71ecddd  PASS
+        check=7375f164-dc16-5fe6-af6b-bc37e0702ae3  PASS
+        check=a5e129bb-b303-566f-9492-003a24d5aa27  PASS
+        check=9a9ae3b1-baac-5525-a99c-80346e19e2b9  PASS
+        check=dde8b4eb-1e89-52f8-a482-d7cd73f6acee  PASS
+      story=fetch-failure  4/4 checks passed
+        check=935d55e5-3faa-5a05-93b0-82ad55045de6  PASS
+        check=0806eec9-74f7-52ec-859d-0d96adb34344  PASS
+        check=541526d9-b3ef-528d-ab71-f836f588d409  PASS
+        check=36f18787-8fc9-523b-8636-72183019fb0c  PASS
+      story=history-unknown  3/3 checks passed
+        check=4a99dbbf-83be-5da0-afc6-2b80008e9327  PASS
+        check=e1aa2c01-d236-53b2-b416-66ff63b4bcf3  PASS
+        check=42ae8d14-6b4f-5a61-a321-842cf4138718  PASS
+      story=history-empty  3/3 checks passed
+        check=ef40d1c1-8051-5bb4-90e7-503161abb52b  PASS
+        check=e7b8ce57-c3ca-5318-aa71-db3d681461ab  PASS
+        check=a5261d4e-9939-54bc-8ca3-046c2621d576  PASS
+      story=rates-by-date  5/5 checks passed
+        check=36a99037-46ec-5515-8753-2c451737a6f3  PASS
+        check=0d18ee3c-5a1d-578d-a759-d265328e703a  PASS
+        check=5b57bda7-c624-5d3c-b35e-5d2d6ccc7a27  PASS
+        check=d6e81b9d-9a0c-548f-b32b-58eba66c021b  PASS
+        check=29ac8da4-716f-5647-ae88-e22fe84fcad8  PASS
+      story=serve-command  4/4 checks passed
+        check=61efc0e3-3f00-5473-a62d-c7159c645397  PASS
+        check=5a155524-6579-5dc0-a932-464d43b638b9  PASS
+        check=802876d9-395f-55e6-862d-50ab48c0d991  PASS
+        check=6c3eab80-44bc-5cf1-b89f-774e795e9567  PASS
+git: block-9 | FEATURE-FetchFailure.md, FEATURE-ServeCommand.md, FEATURE-HistoryUnknown.md, FEATURE-HistoryEmpty.md, FEATURE-RatesByDate.md, FEATURE-EurBase.md | call=1 | app=unchanged target=31b6a387ccd3
+
+  DONE  story=fetch-failure  state=closed/implemented  execution=20261105.015859.395Z-c292120e  elapsed=24m09s
+git: block-9 | FEATURE-FetchFailure.md, FEATURE-ServeCommand.md, FEATURE-HistoryUnknown.md, FEATURE-HistoryEmpty.md, FEATURE-RatesByDate.md, FEATURE-EurBase.md | step_completed | app=unchanged target=c87a02c32460
+
+BLOCK block-10  name=&quot;Block 10 · Service&quot;  calls_max=7
+  story=serve-visibility  &quot;A load that completes while the server runs is visible to the next request.&quot;
+  story=rates-latest  &quot;Return the latest publication at GET /rates/latest.&quot;
+  story=convert-amount  &quot;Convert an amount at GET /convert using exact decimals rounded half to even.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-10 | FEATURE-LoadVisibility.md, FEATURE-RatesLatest.md, FEATURE-Convert.md | call=1 | app=a65370dd8c1e target=4227d7f8bcef
+    result=ok  rc=0  execution=20261105.022301.157Z-df65f797
+    status  13/13 checks passed
+      story=serve-visibility  2/2 checks passed
+        check=30018c38-4099-542a-996d-ee6027787bf6  PASS
+        check=025231e8-62f4-5913-8e9b-afb8debc2275  PASS
+      story=rates-latest  4/4 checks passed
+        check=1f51d4b8-1aa7-5698-8e16-e5747d9bbafc  PASS
+        check=a7aa0283-44d5-5d95-9a42-90afdf9fe16b  PASS
+        check=3bde64f7-4941-51a7-9549-5ef8a61f6579  PASS
+        check=ba8c7df1-54f6-59bf-90f0-670eab69b52f  PASS
+      story=convert-amount  7/7 checks passed
+        check=47e18f52-9861-5c10-a25d-c26a77a2e113  PASS
+        check=86c86421-9bf1-57da-9d06-69a620692c95  PASS
+        check=5297e721-c7d1-5a07-b629-344efce52044  PASS
+        check=2c2feba7-dd12-59e8-904c-9b5c44ee1a91  PASS
+        check=ccbce5ff-4f7c-5985-a5fc-7c505c465c85  PASS
+        check=fdff66f9-b569-51ae-9f05-eeb414595b3f  PASS
+        check=0641fcc4-f522-5ab5-8716-15a73430898f  PASS
+git: block-10 | FEATURE-LoadVisibility.md, FEATURE-RatesLatest.md, FEATURE-Convert.md | call=1 | app=unchanged target=21b779452976
+
+  DONE  story=serve-visibility  state=closed/implemented  execution=20261105.022301.157Z-df65f797  elapsed=9m06s
+git: block-10 | FEATURE-LoadVisibility.md, FEATURE-RatesLatest.md, FEATURE-Convert.md | step_completed | app=unchanged target=267757528dae
+
+BLOCK block-11  name=&quot;Block 11 · Service&quot;  calls_max=7
+  story=convert-latest  &quot;Convert on the latest publication when no date is given.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-11 | FEATURE-ConvertLatest.md | call=1 | app=870d2f6889e5 target=bdd0307d8534
+    result=ok  rc=0  execution=20261105.023108.929Z-ca0ba22b
+    status  3/3 checks passed
+      story=convert-latest  3/3 checks passed
+        check=777119c1-9026-5047-9073-d24e4944f150  PASS
+        check=bbd5bed8-c9f2-5873-97b3-3770b8881f57  PASS
+        check=fe99b625-2890-5744-a9ff-3bede081f5b3  PASS
+git: block-11 | FEATURE-ConvertLatest.md | call=1 | app=unchanged target=40ae91b7c1f7
+
+  DONE  story=convert-latest  state=closed/implemented  execution=20261105.023108.929Z-ca0ba22b  elapsed=5m11s
+git: block-11 | FEATURE-ConvertLatest.md | step_completed | app=unchanged target=72c484ce0d9e
+
+BLOCK block-12  name=&quot;Block 12 · Service&quot;  calls_max=7
+  story=request-validation  &quot;Refuse malformed requests with 422 and confirm unknown currencies give 404 across the API.&quot;
+  story=cli-usage  &quot;Refuse usage errors with exit code 2.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-12 | FEATURE-RequestValidation.md, FEATURE-CliUsage.md | call=1 | app=unchanged target=78dc4c245b18
+    result=ok  rc=0  execution=20261105.023902.277Z-5802509d
+    status  9/9 checks passed
+      story=cli-usage  5/5 checks passed
+        check=9c804f92-74c6-5828-be8f-494806e293d6  PASS
+        check=69d5ed3e-644e-57e3-8e81-8d0cd850178e  PASS
+        check=5f208b0a-c33b-5743-8424-038dc1e8b11b  PASS
+        check=b516c68c-7941-5185-8747-f62d1651a5d3  PASS
+        check=517e987a-06a0-51fd-b796-b78c569210ac  PASS
+      story=request-validation  4/4 checks passed
+        check=be8c5f05-d310-58ed-83ad-92eefa08b53d  PASS
+        check=8b4a66f2-91f2-5bca-89c4-f52ff9d7551e  PASS
+        check=e368f219-221d-5f2f-a405-56bf19d2288c  PASS
+        check=154667f9-8c5d-5d12-bf19-b18dd21dc311  PASS
+git: block-12 | FEATURE-RequestValidation.md, FEATURE-CliUsage.md | call=1 | app=unchanged target=4428ae5b5aa6
+
+  DONE  story=request-validation  state=closed/implemented  execution=20261105.023902.277Z-5802509d  elapsed=8m20s
+git: block-12 | FEATURE-RequestValidation.md, FEATURE-CliUsage.md | step_completed | app=unchanged target=ef47df25bee3
+
+BLOCK block-13  name=&quot;Block 13 · Service&quot;  calls_max=7
+  story=cli-help  &quot;Provide help text for every command.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-13 | FEATURE-CliHelp.md | call=1 | app=eb4daf4d8d52 target=e2361a2274cf
+    result=ok  rc=0  execution=20261105.024729.325Z-806bbc82
+    status  3/4 checks passed
+      story=cli-help  3/4 checks passed
+        check=876c4000-2534-5c77-a10d-1d19c7716030  PASS
+        check=1ca94e95-d1b7-5251-9b5e-6a950a0297b1  PASS
+        check=856ce833-755c-58a0-9e07-b074fcef2fd6  PASS
+        check=1f18dddf-de61-5731-b1ff-e7cad3ab3e2a  FAIL
+git: block-13 | FEATURE-CliHelp.md | call=1 | app=unchanged target=242c074e8a58
+
+  [call 2/7]  kind=repair(1/6)  llm=claude/haiku
+git: block-13 | FEATURE-CliHelp.md | call=2 | app=3aa6cb1146b7 target=6446f2b63c8e
+    result=ok  rc=0  execution=20261105.025151.008Z-8ed6eb28
+    status  3/4 checks passed
+      story=cli-help  3/4 checks passed
+        check=876c4000-2534-5c77-a10d-1d19c7716030  PASS
+        check=1ca94e95-d1b7-5251-9b5e-6a950a0297b1  PASS
+        check=856ce833-755c-58a0-9e07-b074fcef2fd6  PASS
+        check=1f18dddf-de61-5731-b1ff-e7cad3ab3e2a  FAIL
+    agent reports defective (recorded, not accepted): 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a — in FEATURE-CliHelp.md
+git: block-13 | FEATURE-CliHelp.md | call=2 | app=unchanged target=5a3f0012fee0
+
+  [call 3/7]  kind=repair(2/6)  llm=claude/haiku
+git: block-13 | FEATURE-CliHelp.md | call=3 | app=1cabfff89312 target=848f7f342faf
+    result=ok  rc=0  execution=20261105.025554.365Z-dea8922c  upgraded=prompt_limit haiku-&gt;sonnet (98,123 &gt; 98% of 100,000)
+    status  4/4 checks passed
+      story=cli-help  4/4 checks passed
+        check=876c4000-2534-5c77-a10d-1d19c7716030  PASS
+        check=1ca94e95-d1b7-5251-9b5e-6a950a0297b1  PASS
+        check=856ce833-755c-58a0-9e07-b074fcef2fd6  PASS
+        check=1f18dddf-de61-5731-b1ff-e7cad3ab3e2a  PASS
+git: block-13 | FEATURE-CliHelp.md | call=3 | app=unchanged target=f0bc41d9eab2
+
+  DONE  story=cli-help  state=closed/implemented  execution=20261105.025554.365Z-dea8922c  elapsed=14m39s
+git: block-13 | FEATURE-CliHelp.md | step_completed | app=unchanged target=72f0c4f5e03b
+
+BLOCK block-14  name=&quot;Block 14 · Service&quot;  calls_max=7
+  story=quality-offline  &quot;Ensure bin/test.sh runs the whole offline pytest suite and exits zero.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-14 | FEATURE-OfflineTests.md | call=1 | app=67806a090beb target=f25c0ba34f34
+    result=ok  rc=0  execution=20261105.030348.320Z-b1569b77
+    status  2/2 checks passed
+      story=quality-offline  2/2 checks passed
+        check=540ed882-8056-56e2-988d-b983e77b3d96  PASS
+        check=0bc52da1-1024-5f3d-892a-e6a00d2bf4cf  PASS
+git: block-14 | FEATURE-OfflineTests.md | call=1 | app=unchanged target=652b4d60acf9
+
+  DONE  story=quality-offline  state=closed/implemented  execution=20261105.030348.320Z-b1569b77  elapsed=12m21s
+git: block-14 | FEATURE-OfflineTests.md | step_completed | app=unchanged target=3667c6c96ea4
+
+BLOCK block-15  name=&quot;Block 15 · Feature&quot;  calls_max=7
+  story=verification  &quot;Terminal gate: the supplied grader passes against the completed application.&quot;
+
+  [call 1/7]  kind=initial  llm=claude/haiku
+git: block-15 | VERIFICATION.md | call=1 | app=unchanged target=c4ab8ca21ec2
+    result=ok  rc=0  execution=20261105.031649.980Z-126fb11c
+    status  1/1 checks passed
+      story=verification  1/1 checks passed
+        check=24ee004a-4897-5c2d-a097-50160e595f0a  PASS  cases=35/35 passed
+      Case counts are per check; scopes may overlap and are not additive.
+git: block-15 | VERIFICATION.md | call=1 | app=unchanged target=88904c6f658a
+
+  DONE  story=verification  state=closed/implemented  execution=20261105.031649.980Z-126fb11c  elapsed=5m16s
+git: block-15 | VERIFICATION.md | step_completed | app=unchanged target=31871f8669c8
+git: build complete application b6b8944009f4
+git: build complete FxRates 294464d359f4
+cleanup: removed 1 candidate
+
+result: 30 built, 0 failed, 0 unchanged
+elapsed: 2 hours 27 minutes 30 seconds
+Target - committed project workspace git store
+</pre></article>
+</main>
+</body>
+</html>

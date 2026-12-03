@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-CliHelp.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-CliHelp.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-CliHelp.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 5bc3b555-4413-4ba2-b130-be2eec51d5c8 drydock_core_id: 5bc3b555-4413-4ba2-b130-be2eec51d5c8</p>
+<hr>
+<h1>FEATURE: CLI Help</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Every fxrates command and the top-level executable print defined help text and exit 0.</td></tr><tr><td>Depends On</td><td>FEATURE-CliUsage.md</td></tr><tr><td>Consumes</td><td>fxrates init, fxrates load, fxrates fetch, fxrates serve</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>A user can discover the command line from the executable itself. <code>fxrates --help</code> and <code>fxrates &lt;command&gt; --help</code> for <code>init</code>, <code>load</code>, <code>fetch</code> and <code>serve</code> each print non-empty help text on standard output and exit 0.</p>
+<h2>Behavior</h2>
+<ul><li>Help requests are answered before any database, network, or file access.</li><li>Help text is written to standard output and the exit status is <code>0</code>.</li><li>Every registered command carries its own help text, so a command added without help text is a defect.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-Init.md and FEATURE-LoadCommand.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC cli-help-top-level ===<br>Intent: The top-level --help request exits 0 and prints non-empty help text on standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;--help&quot;) assert code == 0 assert out.strip() != &quot;&quot; === END AC cli-help-top-level ===</p>
+<p>=== AC cli-help-each-command ===<br>Intent: Each of init, load, fetch and serve answers --help with exit 0 and non-empty standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>for command in (&quot;init&quot;, &quot;load&quot;, &quot;fetch&quot;, &quot;serve&quot;): code, out, err = cli_runner(command, &quot;--help&quot;) assert code == 0, command assert out.strip() != &quot;&quot;, command === END AC cli-help-each-command ===</p>
+<p>=== AC cli-help-no-database-access ===<br>Intent: Help requests never open or create a database: with the store pointed at a path whose parent directory does not exist, every help request still exits 0 and no directory or file is created.<br>Requires: executable=python3; scope=test</p>
+<p>from drydock_acceptance import database_environment from cli.testing import cli_runner</p>
+<p>with database_environment(url=&quot;missing/app.db&quot;) as root: for args in ((&quot;--help&quot;,), (&quot;init&quot;, &quot;--help&quot;), (&quot;load&quot;, &quot;--help&quot;), (&quot;fetch&quot;, &quot;--help&quot;), (&quot;serve&quot;, &quot;--help&quot;)): code, out, err = cli_runner(*args) assert code == 0, args assert out.strip() != &quot;&quot;, args assert not (root / &quot;missing&quot;).exists() === END AC cli-help-no-database-access ===</p>
+<p>=== AC cli-help-no-network-access ===<br>Intent: fetch --help never calls the download function; the download is replaced by a recorder and must stay uncalled.<br>Requires: executable=python3; scope=test</p>
+<p>import fetch from cli.testing import cli_runner</p>
+<p>calls = []</p>
+<p>def recorder(*args, **kwargs): calls.append((args, kwargs)) raise RuntimeError(&quot;download must not be called for help&quot;)</p>
+<p>original = fetch.download_archive fetch.download_archive = recorder try: code, out, err = cli_runner(&quot;fetch&quot;, &quot;--help&quot;) assert code == 0 assert out.strip() != &quot;&quot; finally: fetch.download_archive = original assert calls == [] === END AC cli-help-no-network-access ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Help output goes to standard output and the exit status is 0.</li><li>Help never opens the database and never opens a network connection.</li></ul></article>
+</main>
+</body>
+</html>

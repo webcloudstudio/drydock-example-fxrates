@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/convert.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/convert.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/convert.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Currency conversion: an amount in one currency expressed in another, with exact decimals.
+
+The rates come from ``crossrate.cross_rate`` on the effective date. ``rate`` is the ratio rounded
+half to even to six decimals. ``result`` is computed from the stored rates, not from the rounded
+rate, and rounded half to even to two decimals. Rounding is applied only to those two outputs.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from decimal import ROUND_HALF_EVEN, Decimal, localcontext
+
+from fxrates_app.crossrate import cross_rate
+from persistence import Database
+
+__all__ = [&quot;convert&quot;]
+
+_RATE_QUANTUM = Decimal(&quot;0.000001&quot;)
+_RESULT_QUANTUM = Decimal(&quot;0.01&quot;)
+_PRECISION = 60
+
+
+def convert(db: Database, from_code: str, to_code: str, amount: str, date: str | None) -&gt; dict[str, object]:
+    &quot;&quot;&quot;Convert ``amount`` (digits as text) from ``from_code`` to ``to_code`` on the effective date.
+
+    ``date=None`` uses the latest publication. Raises ``RateNotFound`` when no publication applies
+    or a non-EUR currency has no rate on the effective date.
+    &quot;&quot;&quot;
+    found = cross_rate(db, from_code, to_code, date)
+    with localcontext() as context:
+        context.prec = _PRECISION
+        rate = found.ratio.quantize(_RATE_QUANTUM, rounding=ROUND_HALF_EVEN)
+        result = (Decimal(amount) * found.to_rate / found.from_rate).quantize(
+            _RESULT_QUANTUM, rounding=ROUND_HALF_EVEN
+        )
+    return {
+        &quot;date&quot;: found.date,
+        &quot;from&quot;: from_code,
+        &quot;to&quot;: to_code,
+        &quot;amount&quot;: amount,
+        &quot;rate&quot;: f&quot;{rate:.6f}&quot;,
+        &quot;result&quot;: f&quot;{result:.2f}&quot;,
+    }
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/evidence/block-13.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/evidence/block-13.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/evidence/block-13.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 13 · Service (block-13)</h1>
+<ul><li>block type: block</li><li>date: 2026-11-04</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 8834</li><li>execution id: 20261105.025554.365Z-dea8922c</li></ul>
+<h2>Stories built</h2>
+<ul><li>Provide help text for every command. (cli-help) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>FEATURE-CliHelp.md#876c4000-2534-5c77-a10d-1d19c7716030: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliHelp.md#1ca94e95-d1b7-5251-9b5e-6a950a0297b1: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliHelp.md#856ce833-755c-58a0-9e07-b074fcef2fd6: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliHelp.md#1f18dddf-de61-5731-b1ff-e7cad3ab3e2a: executable=python3; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 1245)</li><li>compass: COMPASS.md (SP 1152)</li><li>implements: FEATURE-CliHelp.md (SP 1290)</li><li>context: ARCHITECTURE_compact.md (SP 397)</li><li>context: DATABASE_compact.md (SP 334)</li><li>stack: common_compact.md (SP 1653)</li><li>stack: cli.md (SP 2689)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>data/app.db</li><li>data/app.db-shm</li><li>data/app.db-wal</li><li>data/logs/test_2026-11-04_215706.log</li><li>fetch.py</li><li>fxrates_app/commands.py</li><li>tests/test_cli_help.py</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>GREEN (prepassed): 876c4000-2534-5c77-a10d-1d19c7716030 (FEATURE-CliHelp.md)</li></ul>
+<p>intent: The top-level --help request exits 0 and prints non-empty help text on standard output. return code: 0</p>
+<ul><li>RED: 1ca94e95-d1b7-5251-9b5e-6a950a0297b1 (FEATURE-CliHelp.md)</li></ul>
+<p>intent: Each of init, load, fetch and serve answers --help with exit 0 and non-empty standard output. return code: 1 stderr: --- drydock: values at failure --- command = &#x27;init&#x27; code = 2 --- drydock: end values --- Traceback (most recent call last): File &quot;1ca94e95-d1b7-5251-9b5e-6a950a0297b1.py&quot;, line 5, in &lt;module&gt; assert code == 0, command ^^^^^^^^^<br>AssertionError: init</p>
+<ul><li>RED: 856ce833-755c-58a0-9e07-b074fcef2fd6 (FEATURE-CliHelp.md)</li></ul>
+<p>intent: Help requests never open or create a database: with the store pointed at a path whose parent directory does not exist, every help request still exits 0 and no directory or file is created. return code: 1 stderr: --- drydock: values at failure --- args = (&#x27;init&#x27;, &#x27;--help&#x27;) code = 2 --- drydock: end values --- Traceback (most recent call last): File &quot;856ce833-755c-58a0-9e07-b074fcef2fd6.py&quot;, line 7, in &lt;module&gt; assert code == 0, args ^^^^^^^^^<br>AssertionError: (&#x27;init&#x27;, &#x27;--help&#x27;)</p>
+<ul><li>RED: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a (FEATURE-CliHelp.md)</li></ul>
+<p>intent: fetch --help never calls the download function; the download is replaced by a recorder and must stay uncalled. return code: 1 stderr: Traceback (most recent call last): File &quot;1f18dddf-de61-5731-b1ff-e7cad3ab3e2a.py&quot;, line 1, in &lt;module&gt; import fetch<br>ModuleNotFoundError: No module named &#x27;fetch&#x27;</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: 876c4000-2534-5c77-a10d-1d19c7716030 (FEATURE-CliHelp.md)</li></ul>
+<p>intent: The top-level --help request exits 0 and prints non-empty help text on standard output. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 1ca94e95-d1b7-5251-9b5e-6a950a0297b1 (FEATURE-CliHelp.md)</li></ul>
+<p>intent: Each of init, load, fetch and serve answers --help with exit 0 and non-empty standard output. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 856ce833-755c-58a0-9e07-b074fcef2fd6 (FEATURE-CliHelp.md)</li></ul>
+<p>intent: Help requests never open or create a database: with the store pointed at a path whose parent directory does not exist, every help request still exits 0 and no directory or file is created. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a (FEATURE-CliHelp.md)</li></ul>
+<p>intent: fetch --help never calls the download function; the download is replaced by a recorder and must stay uncalled. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Repair attempts</h2>
+<ul><li>attempt 0 (initial build): failed; 3/4 checks model=haiku; execution 20261105.024729.325Z-806bbc82; reason: programmatic acceptance failed: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a</li><li>attempt 1 (repair 1): failed; 3/4 checks model=haiku; execution 20261105.025151.008Z-8ed6eb28; reason: programmatic acceptance failed: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a</li><li>attempt 2 (repair 2): built; 4/4 checks model=haiku; execution 20261105.025554.365Z-dea8922c</li></ul>
+<h2>Build summary</h2>
+<p>The criterion failed the same way as before, and my earlier changes were reverted again. I rejected a shim last time because a plain re-export wouldn&#x27;t carry the recorder through to the command. An alias fixes that. If a root <code>fetch.py</code> replaces itself in <code>sys.modules</code> with <code>fxrates_app.fetch</code>, then <code>import fetch</code> returns the same module object the command calls. Patching <code>fetch.download_archive</code> then patches the real call, and the recorder is meaningful. I&#x27;ll reapply the help edits and add that alias.Baseline confirmed. Next I&#x27;ll reapply the three help edits and add the root alias module.Next I&#x27;ll run the criterion&#x27;s script verbatim from the app root, then the new tests, then the full gate.<code>fetch --help</code> now passes the previously failing criterion (<code>1f18dddf…</code>, cli-help-no-network-access). I ran its script verbatim from the app root and it printed PASS with exit 0. <code>sh bin/test.sh</code> also passes: 301 tests, exit 0.</p>
+<p><strong>Root cause:</strong> The criterion does <code>import fetch</code>, but the download module lived only at <code>fxrates_app/fetch.py</code>. My earlier &quot;AC_BROKEN&quot; report was wrong. A root alias can work, as long as it is the same module object rather than a copy.</p>
+<p><strong>Fix:</strong> The new root <code>fetch.py</code> replaces itself in <code>sys.modules</code> with <code>fxrates_app.fetch</code>. <code>import fetch</code> therefore returns the same module the <code>fetch</code> command reads <code>download_archive</code> from. Patching <code>fetch.download_archive</code> patches the real call, so the recorder is meaningful. The existing tests that patch <code>fxrates_app.fetch</code> are unaffected.</p>
+<p><strong>Changes this pass:</strong></p>
+<ul><li><strong><code>fxrates_app/commands.py</code>:</strong> I reapplied the <code>init</code>/<code>load</code>/<code>fetch</code> help text and early return, reverted by the restore.</li><li><strong><code>fetch.py</code>:</strong> the new root alias described above.</li><li><strong><code>tests/test_cli_help.py</code>:</strong> the reapplied help tests, now 26, plus two that cover the alias. One checks that <code>import fetch</code> is the same object as <code>fxrates_app.fetch</code>. The other checks that a recorder installed on <code>fetch.download_archive</code> is hit by a real <code>fetch</code> command, which exits 1 with a single call.</li></ul>
+<p>The full gate was last run before the final pass; no files changed since.</p>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>fxrates_app/commands.py</li><li>fetch.py</li><li>tests/test_cli_help.py</li></ul>
+<p>SUMMARY: <code>init</code>, <code>load</code>, and <code>fetch</code> answer <code>-h</code>/<code>--help</code> with help text on stdout and exit 0 before any argument, database, or network work. <code>serve</code> and top-level <code>--help</code> were already correct. A new root <code>fetch.py</code> aliases <code>fxrates_app.fetch</code> in <code>sys.modules</code>, so the criterion&#x27;s <code>import fetch</code> resolves to the module the command actually calls. I withdraw the earlier AC_BROKEN report for <code>1f18dddf-de61-5731-b1ff-e7cad3ab3e2a</code>. Verified: the criterion script verbatim (PASS), <code>tests/test_cli_help.py</code> (26 passed), and <code>sh bin/test.sh</code> (301 passed, exit 0). The other three help criteria were not run through the Drydock harness; their behaviour is covered by my tests.</p>
+<p>&lt;blueprint-decisions&gt; [{&quot;spec&quot;:&quot;FEATURE-CliHelp.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Root-level fetch alias&quot;,&quot;decision&quot;:&quot;The no-network criterion imports a top-level &#x27;fetch&#x27; module, but the download module lives at fxrates_app/fetch.py. I added a root fetch.py that aliases that module via sys.modules, rather than moving the module or adding a re-export copy. Acceptable, or should the spec&#x27;s import path change on replan?&quot;},{&quot;spec&quot;:&quot;FEATURE-CliHelp.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Help text source&quot;,&quot;decision&quot;:&quot;init, load and fetch each return their own help constant from the handler; serve keeps its argparse help. Central generation in dispatch was not possible because an existing test requires -h to reach registered handlers unchanged. Acceptable?&quot;}] &lt;/blueprint-decisions&gt;</p></article>
+</main>
+</body>
+</html>

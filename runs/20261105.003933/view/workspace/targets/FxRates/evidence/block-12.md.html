@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/evidence/block-12.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/evidence/block-12.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/evidence/block-12.md">Raw file</a></div></header>
+<article class="doc"><h1>Evidence: Block 12 · Service (block-12)</h1>
+<ul><li>block type: block</li><li>date: 2026-11-04</li><li>resulting state: closed/verified</li><li>story points (combined assembled cost): 12219</li><li>execution id: 20261105.023902.277Z-5802509d</li></ul>
+<h2>Stories built</h2>
+<ul><li>Refuse malformed requests with 422 and confirm unknown currencies give 404 across the API. (request-validation) [story]</li><li>Refuse usage errors with exit code 2. (cli-usage) [story]</li></ul>
+<h2>Acceptance tooling authorization</h2>
+<ul><li>FEATURE-CliUsage.md#9c804f92-74c6-5828-be8f-494806e293d6: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliUsage.md#69d5ed3e-644e-57e3-8e81-8d0cd850178e: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliUsage.md#5f208b0a-c33b-5743-8424-038dc1e8b11b: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliUsage.md#b516c68c-7941-5185-8747-f62d1651a5d3: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-CliUsage.md#517e987a-06a0-51fd-b796-b78c569210ac: executable=python3; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#be8c5f05-d310-58ed-83ad-92eefa08b53d: python-package=fastapi; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#be8c5f05-d310-58ed-83ad-92eefa08b53d: python-package=httpx2; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#8b4a66f2-91f2-5bca-89c4-f52ff9d7551e: python-package=fastapi; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#8b4a66f2-91f2-5bca-89c4-f52ff9d7551e: python-package=httpx2; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#e368f219-221d-5f2f-a405-56bf19d2288c: python-package=fastapi; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#e368f219-221d-5f2f-a405-56bf19d2288c: python-package=httpx2; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#154667f9-8c5d-5d12-bf19-b18dd21dc311: python-package=fastapi; scope=test; authorization=existing Target environment</li><li>FEATURE-RequestValidation.md#154667f9-8c5d-5d12-bf19-b18dd21dc311: python-package=httpx2; scope=test; authorization=existing Target environment</li></ul>
+<h2>Stacked context</h2>
+<ul><li>stack: python_compact.md (SP 1245)</li><li>compass: COMPASS.md (SP 1152)</li><li>implements: FEATURE-RequestValidation.md (SP 1774)</li><li>context: ARCHITECTURE_compact.md (SP 397)</li><li>context: DATABASE_compact.md (SP 334)</li><li>stack: common_compact.md (SP 1653)</li><li>stack: fastapi_compact.md (SP 1122)</li><li>implements: FEATURE-CliUsage.md (SP 1612)</li><li>stack: cli.md (SP 2689)</li></ul>
+<h2>Build directory changes</h2>
+<ul><li>data/app.db-shm</li><li>data/app.db-wal</li><li>data/logs/test_2026-11-04_214051.log</li></ul>
+<h2>Pre-build acceptance observation</h2>
+<ul><li>GREEN (prepassed): 9c804f92-74c6-5828-be8f-494806e293d6 (FEATURE-CliUsage.md)</li></ul>
+<p>intent: Invoking the executable with no command is a usage error: exit 2 with nothing on standard output. return code: 0</p>
+<ul><li>GREEN (prepassed): 69d5ed3e-644e-57e3-8e81-8d0cd850178e (FEATURE-CliUsage.md)</li></ul>
+<p>intent: A command name that is not registered is a usage error: exit 2 with nothing on standard output. return code: 0</p>
+<ul><li>GREEN (prepassed): 5f208b0a-c33b-5743-8424-038dc1e8b11b (FEATURE-CliUsage.md)</li></ul>
+<p>intent: Each of init, load, fetch and serve refuses a wrong number of arguments with exit 2 and empty standard output; the cases cover too few and too many. return code: 0</p>
+<ul><li>GREEN (prepassed): b516c68c-7941-5185-8747-f62d1651a5d3 (FEATURE-CliUsage.md)</li></ul>
+<p>intent: serve --port rejects values that are not integers, including a decimal, with exit 2 before anything is bound. return code: 0</p>
+<ul><li>GREEN (prepassed): 517e987a-06a0-51fd-b796-b78c569210ac (FEATURE-CliUsage.md)</li></ul>
+<p>intent: A correctly formed command is not treated as a usage error: init against a fresh scratch store exits 0 with nothing on standard output. return code: 0</p>
+<ul><li>GREEN (prepassed): be8c5f05-d310-58ed-83ad-92eefa08b53d (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: Path and query dates that are malformed or not real calendar days give 422 on all three routes. return code: 0</p>
+<ul><li>GREEN (prepassed): 8b4a66f2-91f2-5bca-89c4-f52ff9d7551e (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: A malformed amount and each missing required query parameter give 422. return code: 0</p>
+<ul><li>GREEN (prepassed): e368f219-221d-5f2f-a405-56bf19d2288c (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: An unknown currency gives 404 and not 422 on /convert and /history; a seeded publication on the requested date ensures the 404 comes from the missing currency and not from a missing date. return code: 0</p>
+<ul><li>GREEN (prepassed): 154667f9-8c5d-5d12-bf19-b18dd21dc311 (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: A request for a date earlier than every stored publication gives 404 and not 422, on /rates and /convert. return code: 0</p>
+<h2>Post-build programmatic acceptance</h2>
+<ul><li>PASS: 9c804f92-74c6-5828-be8f-494806e293d6 (FEATURE-CliUsage.md)</li></ul>
+<p>intent: Invoking the executable with no command is a usage error: exit 2 with nothing on standard output. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 69d5ed3e-644e-57e3-8e81-8d0cd850178e (FEATURE-CliUsage.md)</li></ul>
+<p>intent: A command name that is not registered is a usage error: exit 2 with nothing on standard output. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 5f208b0a-c33b-5743-8424-038dc1e8b11b (FEATURE-CliUsage.md)</li></ul>
+<p>intent: Each of init, load, fetch and serve refuses a wrong number of arguments with exit 2 and empty standard output; the cases cover too few and too many. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: b516c68c-7941-5185-8747-f62d1651a5d3 (FEATURE-CliUsage.md)</li></ul>
+<p>intent: serve --port rejects values that are not integers, including a decimal, with exit 2 before anything is bound. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 517e987a-06a0-51fd-b796-b78c569210ac (FEATURE-CliUsage.md)</li></ul>
+<p>intent: A correctly formed command is not treated as a usage error: init against a fresh scratch store exits 0 with nothing on standard output. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: be8c5f05-d310-58ed-83ad-92eefa08b53d (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: Path and query dates that are malformed or not real calendar days give 422 on all three routes. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 8b4a66f2-91f2-5bca-89c4-f52ff9d7551e (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: A malformed amount and each missing required query parameter give 422. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: e368f219-221d-5f2f-a405-56bf19d2288c (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: An unknown currency gives 404 and not 422 on /convert and /history; a seeded publication on the requested date ensures the 404 comes from the missing currency and not from a missing date. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<ul><li>PASS: 154667f9-8c5d-5d12-bf19-b18dd21dc311 (FEATURE-RequestValidation.md)</li></ul>
+<p>intent: A request for a date earlier than every stored publication gives 404 and not 422, on /rates and /convert. target interpreter: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application/.venv/bin/python provisioning: not required return code: 0</p>
+<h2>Build summary</h2>
+<p>Much of this already exists. Let me read the validation, routes, and CLI code.Validation and dispatch are already in place. Next I&#x27;ll check the command handlers for argument counts and <code>--port</code>, then run the suite to see where things stand.The validators, route wiring, and command argument checks look complete on reading. I&#x27;ll run the project suite to confirm the current state rather than assume it.The suite is green: 275 passed. Now I&#x27;ll check whether the declared acceptance assertions for these two stories are actually exercised, and run them against the code.Existing tests cover many of these cases. To see what the declared assertions actually do, I&#x27;ll run each assertion body directly against the code. The script lives in <code>/tmp</code>, outside the build directory.The failure came from my harness, not the code: I cleared <code>DATABASE_URL</code>, so the app read <code>data/app.db</code> while <code>db_session()</code> wrote elsewhere. I&#x27;ll rerun against a scratch store in <code>/tmp</code> so the real <code>data/</code> is untouched.Still failing, and this time the store is clean, so the cause is more likely how <code>db_session()</code> isolates writes. I&#x27;ll check how it works and how the existing route tests seed data.<code>db_session()</code> writes inside a rollback transaction, and the app opens its own connection, so the seeded row can&#x27;t be visible to the request. I&#x27;ll check the harness plugin to see whether it shares the connection under acceptance.The rollback session only shares its connection when the acceptance harness sets <code>_harness</code>. Outside the harness, the seeded row is in an uncommitted transaction that the app can&#x27;t see. That explains my failure without implying a code defect. To check the actual behavior, I&#x27;ll seed with normal autocommit writes instead.Behavior is correct: 404 for unknown currency on both sides and on history, 200 for the known pair. Before deciding what to add, I&#x27;ll check which usage-error and validation cases the existing tests already cover.Existing tests already cover nearly every declared case. One thing to confirm: my first probe ran with <code>DATABASE_URL</code> empty, so <code>db_session()</code> may have touched the project&#x27;s <code>data/app.db</code>. I&#x27;ll verify that no seeded row was left behind, then run the project&#x27;s own verification script.Both stories were already implemented in the build directory, so this step needed no code changes.</p>
+<p><strong>Checks run</strong></p>
+<ul><li><code>sh bin/test.sh</code>: 275 passed, exit 0 (log in <code>data/logs/</code>).</li><li>Ran each declared assertion from FEATURE-RequestValidation.md and FEATURE-CliUsage.md directly against the code in a scratch store under <code>/tmp</code>. Malformed dates, convert parameters, date before first publication, all four usage-error cases, the argument-count cases, and the <code>--port</code> cases all pass.</li><li>Unknown currency, checked with autocommit seeding: <code>known→EUR</code> gives 200; <code>known→unknown</code> and <code>unknown→known</code> give 404; <code>/history/unknown</code> gives 404.</li></ul>
+<p><strong>One unverified point</strong></p>
+<p>The <code>validation-unknown-currency-is-404</code> assertion seeds its row inside <code>db_session()</code>, which runs in a rollback transaction on its own connection. Outside the acceptance harness, the app&#x27;s separate connection can&#x27;t see that row, so the known-currency <code>/convert</code> returns 404 instead of 200. The code path is correct when the row is committed. Under the harness, <code>rollback_session</code> shares the harness connection (<code>persistence/db.py:377</code>), so it probably passes there, but I could not run it under the harness to confirm. I have not emitted <code>AC_BROKEN</code> for it.</p>
+<p>I also confirmed my probe left no rows in <code>data/app.db</code>.</p>
+<p><strong>Files changed:</strong> none.</p>
+<p>RESULT: SUCCESS</p>
+<p>FILES CHANGED:</p>
+<ul><li>(none)</li></ul>
+<p>SUMMARY: The validators in <code>app_server/validation.py</code> and the route wiring in <code>app_server/routes.py</code> already return 422 for malformed or impossible dates, malformed amounts, and missing parameters, and 404 for unknown currencies. The CLI in <code>cli/</code> and <code>fxrates_app/commands.py</code> already returns exit 2 with empty stdout for no command, an unknown command, wrong argument counts, and a non-integer <code>--port</code>. Existing tests in <code>tests/test_validation.py</code>, <code>tests/test_convert.py</code>, <code>tests/test_http_routes.py</code>, <code>tests/test_cli_dispatch.py</code>, <code>tests/test_fxrates_executable.py</code>, and the per-command test files cover these cases. The full suite passes.</p>
+<p>BLOCKERS:</p>
+<ul><li>None for the code. The <code>validation-unknown-currency-is-404</code> assertion&#x27;s pass or fail depends on the acceptance harness sharing the seeding connection, which I could not run here.</li></ul></article>
+</main>
+</body>
+</html>

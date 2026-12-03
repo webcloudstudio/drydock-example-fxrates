@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.015859.395Z_fxrates_build_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.015859.395Z_fxrates_build_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.015859.395Z_fxrates_build_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>I&#x27;ll start by inspecting the build directory and the current state of the files.The block covers six stories. Several are partly present: `fetch` already exits 1 on download and archive failures, and `/history` exists without a 404 or serve command. Serve, `/rates/{date}`, and `crossrate.py` are missing. Next I&#x27;ll check the persistence API and the existing tests.The existing `/history` test for an unknown currency expects 200, which conflicts with the new history-unknown story. The spec is authoritative, so I&#x27;ll update that test. Next I need the generated schema API and the rest of the persistence layer, because the serve store check has to go through the shipped library.The shipped persistence layer is off-limits for edits, so I&#x27;ll reach the store only through `open_database` and the repository. Before writing code I need to check three things: uvicorn&#x27;s signal handling (it may re-raise SIGTERM and break the exit-0 requirement), existing tests that pin the command list or the unknown-currency behavior, and the installed uvicorn version.Findings that shape the implementation:
+
+- **uvicorn 0.54** re-raises a captured SIGTERM after shutdown, so a plain `uvicorn.run` would end the process by signal, not with exit 0. I&#x27;ll subclass `Server` so it returns normally.
+- **No existing test pins the command list** beyond individual registration checks, so adding `serve` is safe.
+- **One existing test** (`test_history_of_an_unknown_currency...`) asserts 200 for an unknown currency, which the history-unknown story reverses. I&#x27;ll update it to 404.
+
+I&#x27;ll start with the history 404 rule in the summary service.Most fetch-failure paths already have tests. The one gap is the spec&#x27;s &quot;download raises **any** exception&quot;, since the current handler only catches `OSError`. I&#x27;ll widen that handler and the archive-read step.That python patch added a pointless `_unused_dsn` import, which I&#x27;ll remove. The file-changed note means I should re-read before editing again.I&#x27;ll clean up the imports and add the `serve` handler and its registration.Now the serve module: the pre-bind store check, plus a uvicorn server subclass that returns normally on SIGTERM.I left a meaningless `getsignal` guard in `capture_signals`. I&#x27;ll remove it, since the override should always install the handlers.Next: the cross-rate module, the per-date rates service, and the routes.Now I&#x27;ll update the contradicted test and add route tests for the new behavior.Next, the cross-rate tests and serve tests, following the existing `tmp_path` store fixture pattern.I left an unused `_no_capture` fixture in the serve tests. I&#x27;ll remove it and its `Iterator` import, then run the whole suite.One failure, and it is expected: `test_app_factory.py` pins the endpoint set as of the previous block. `/rates/{date}` is now a declared endpoint, so I&#x27;ll add it to that set.The suite is green at 233. Next I&#x27;ll verify the serve behavior end to end against the real `./fxrates` executable, using a scratch store outside the project. That covers the port poll, SIGTERM, exit status, and empty stdout.The command hung, and the listing shows no `app.db` even though init returned 0. That suggests `serve --port 0` may have started listening rather than refusing. I&#x27;ll stop the background job and check the state directly.My `pkill -f` pattern matched the shell running that command, which killed it (exit 144). I&#x27;ll check for the stray process by PID instead.The serve process (PID 2060082) is running, so the store check passed and the file didn&#x27;t land where I expected. Probably `DATABASE_URL` is set in this shell&#x27;s environment and overrides `DATABASE_PATH`. I&#x27;ll stop that PID and check the environment.The shell&#x27;s inherited `DATABASE_URL` points at the harness-provisioned store, which overrode my `DATABASE_PATH`. My init ran against that store. Init is idempotent (`CREATE ... IF NOT EXISTS`, no data change), but I&#x27;ll leave that store alone from here and unset `DATABASE_URL` for my own checks, pointing `DATABASE_PATH` at a scratch file.Missing-store refusal works (exit 1, empty stdout, no file created), and init creates the scratch store. Now the full serve-and-SIGTERM probe.The serve path checks out: `/health` returns 200 with `{&quot;status&quot;: &quot;ok&quot;}`, SIGTERM gives exit 0, and stdout and stderr are both empty. Next I&#x27;ll add a test for the widened fetch failure path (a non-`OSError` exception from the download), then run the project&#x27;s own test command, `sh bin/test.sh`.All 235 tests pass under `sh bin/test.sh` (exit 0). I&#x27;ll clean up my scratch directory and get the list of changed files for the report.RESULT: SUCCESS
+
+The six stories in this block are implemented. `sh bin/test.sh` runs 235 tests, all passing, exit 0. I did not run the programmatic acceptance criteria directly; Drydock runs those. I checked `serve` end to end against the real `./fxrates` executable.
+
+FILES CHANGED:
+- app_server/routes.py
+- fxrates_app/commands.py
+- fxrates_app/summary.py
+- fxrates_app/serve.py (new)
+- fxrates_app/crossrate.py (new)
+- fxrates_app/daily.py (new)
+- tests/test_app_factory.py
+- tests/test_fetch_command.py
+- tests/test_http_routes.py
+- tests/test_cross_rate.py (new)
+- tests/test_serve_command.py (new)
+
+SUMMARY:
+- **fetch-failure:** `fetch` now exits 1 for any exception from the download, and for any unusable archive. It writes one stderr line and nothing to stdout. A rejected CSV still exits 3. Nothing is stored in any failure case.
+- **serve-command:** `fxrates serve [--port n]` binds 127.0.0.1, defaults to 8000, and prints nothing to stdout. A non-integer or out-of-range port exits 2. Before binding, it checks that the store exists and declares `rates`. A missing or zero-byte store exits 1 without being opened or created. SIGTERM exits 0.
+- **history-unknown / history-empty:** a currency with no stored rate at all now returns 404, including with bounds and for EUR. A known currency with no points in the period, including `start` after `end`, returns 200 with count 0.
+- **rates-by-date:** `GET /rates/{date}` returns the effective publication&#x27;s rates as stored text. A date with no earlier publication returns 404. A malformed or impossible date returns 422.
+- **eur-base:** `cross_rate` returns the exact Decimal ratio (unrounded) with EUR as the implicit 1. A missing currency or no publication raises `RateNotFound`.
+
+Choices you may want to redirect:
+- The existing test that expected 200 for an unknown currency now expects 404, per the history-unknown spec. I also added `/rates/{date}` to the endpoint-set test.
+- The serve store check refuses a zero-byte file before opening it, because opening SQLite can write to the file. The check does not use `sqlite3` directly; it goes through the shipped persistence library.
+- uvicorn 0.54 re-raises SIGTERM after shutdown, which would end the process by signal rather than exit 0. I subclassed `uvicorn.Server` to return normally instead. This depends on uvicorn&#x27;s `capture_signals` method name, which is pinned by `uv.lock`.
+- uvicorn&#x27;s logging is disabled (`log_config=None`) so it does not write to stdout.
+
+Operational note: this shell has `DATABASE_URL` set to the harness store (`.drydock-tests/store-6r2ogmbo/app.db`), which overrides `DATABASE_PATH`. My first `fxrates init` ran against that store. Init is idempotent (`CREATE ... IF NOT EXISTS`), so no rows changed, but the harness store was touched. All later checks used `env -u DATABASE_URL` with a scratch path.
+
+Restart notice: server code changed; a restart is required to pick up the new routes and `serve` command (`Restart required — run the start script or equivalent.`).
+
+RESULT: SUCCESS. No commits were made.
+
+&lt;blueprint-decisions&gt;
+[{&quot;spec&quot;:&quot;FEATURE-ServeCommand.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Store check and SIGTERM exit&quot;,&quot;decision&quot;:&quot;A zero-byte file is refused before it is opened, because opening SQLite may write to it. SIGTERM is handled by a uvicorn.Server subclass that returns normally, since uvicorn 0.54 would otherwise re-raise the signal and end with a non-zero status. Is that acceptable, or should this change on replan?&quot;}]
+&lt;/blueprint-decisions&gt;The background command `bbejnhp2d` was stopped at its time limit. It was the first end-to-end serve check, which hung. I&#x27;m not restarting it. I killed the server it had left running earlier (PID 2060082), and a process check now shows no `serve` or probe processes left behind.
+
+The serve behavior was verified in a separate run that completed: `/health` returned 200 with `{&quot;status&quot;: &quot;ok&quot;}`, SIGTERM gave exit 0, and stdout and stderr were empty. The earlier result stands, and the build is unchanged since my last report.</pre></article>
+</main>
+</body>
+</html>

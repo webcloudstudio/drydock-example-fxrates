@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_cli_help.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_cli_help.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_cli_help.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Help text for the top-level executable and every application command, run in-process.
+
+Help is answered before any database, network, or file access: the store is pointed at a
+missing directory and the download function is replaced by a recorder that must stay uncalled.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import fxrates_app.fetch as ecb_fetch
+from cli import registry
+from cli.testing import cli_runner
+
+COMMANDS = (&quot;init&quot;, &quot;load&quot;, &quot;fetch&quot;, &quot;serve&quot;)
+
+
+def test_top_level_help_exits_zero_with_text_on_stdout() -&gt; None:
+    code, out, err = cli_runner(&quot;--help&quot;)
+
+    assert code == 0
+    assert out.strip() != &quot;&quot;
+    assert err == &quot;&quot;
+
+
+@pytest.mark.parametrize(&quot;command&quot;, COMMANDS)
+@pytest.mark.parametrize(&quot;flag&quot;, [&quot;--help&quot;, &quot;-h&quot;])
+def test_command_help_exits_zero_with_text_on_stdout(command: str, flag: str) -&gt; None:
+    code, out, err = cli_runner(command, flag)
+
+    assert code == 0
+    assert out.strip() != &quot;&quot;
+    assert err == &quot;&quot;
+
+
+@pytest.mark.parametrize(&quot;command&quot;, COMMANDS)
+def test_command_help_names_the_command(command: str) -&gt; None:
+    _, out, _ = cli_runner(command, &quot;--help&quot;)
+
+    assert out.startswith(f&quot;usage: fxrates {command}&quot;)
+
+
+@pytest.mark.parametrize(&quot;command&quot;, COMMANDS)
+def test_every_registered_command_has_nonempty_registry_help(command: str) -&gt; None:
+    listed = {entry.name: entry for entry in registry.commands()}
+
+    assert command in listed
+    assert listed[command].help.strip() != &quot;&quot;
+
+
+def test_top_level_help_lists_every_command() -&gt; None:
+    _, out, _ = cli_runner(&quot;--help&quot;)
+
+    for command in COMMANDS:
+        assert command in out
+
+
+def test_help_does_not_create_database_or_its_parent_directory(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;missing&quot; / &quot;app.db&quot;))
+
+    for args in ((&quot;--help&quot;,), (&quot;init&quot;, &quot;--help&quot;), (&quot;load&quot;, &quot;--help&quot;), (&quot;fetch&quot;, &quot;--help&quot;), (&quot;serve&quot;, &quot;--help&quot;)):
+        code, out, _ = cli_runner(*args)
+        assert code == 0, args
+        assert out.strip() != &quot;&quot;, args
+
+    assert not (tmp_path / &quot;missing&quot;).exists()
+
+
+def test_help_does_not_read_the_configured_store(database_env: Callable[..., None], tmp_path: Path) -&gt; None:
+    store = tmp_path / &quot;unreadable.db&quot;
+    store.write_bytes(b&quot;this is not a sqlite database&quot;)
+    database_env(path=str(store))
+    before = store.read_bytes()
+
+    for command in COMMANDS:
+        assert cli_runner(command, &quot;--help&quot;)[0] == 0, command
+
+    assert store.read_bytes() == before
+
+
+def test_fetch_help_never_calls_the_download(monkeypatch: pytest.MonkeyPatch) -&gt; None:
+    calls: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    def recorder(*args: Any, **kwargs: Any) -&gt; bytes:
+        calls.append((args, kwargs))
+        raise RuntimeError(&quot;download must not be called for help&quot;)
+
+    monkeypatch.setattr(ecb_fetch, &quot;download_archive&quot;, recorder)
+
+    for flag in (&quot;--help&quot;, &quot;-h&quot;):
+        code, out, _ = cli_runner(&quot;fetch&quot;, flag)
+        assert code == 0
+        assert out.strip() != &quot;&quot;
+
+    assert calls == []
+
+
+def test_top_level_fetch_name_is_the_module_the_command_calls() -&gt; None:
+    import fetch
+
+    assert fetch is ecb_fetch
+
+
+def test_recorder_installed_on_top_level_fetch_intercepts_the_fetch_command(
+    database_env: Callable[..., None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -&gt; None:
+    import fetch
+
+    database_env(path=str(tmp_path / &quot;intercept.db&quot;))
+    calls: list[Any] = []
+
+    def recorder(*args: Any, **kwargs: Any) -&gt; bytes:
+        calls.append(args)
+        raise RuntimeError(&quot;stubbed download&quot;)
+
+    monkeypatch.setattr(fetch, &quot;download_archive&quot;, recorder)
+
+    code, out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == 1
+    assert out == &quot;&quot;
+    assert len(calls) == 1
+
+
+def test_init_help_does_not_create_the_store(database_env: Callable[..., None], tmp_path: Path) -&gt; None:
+    target = tmp_path / &quot;init-help.db&quot;
+    database_env(path=str(target))
+
+    assert cli_runner(&quot;init&quot;, &quot;--help&quot;)[0] == 0
+
+    assert not target.exists()
+
+
+def test_load_help_does_not_try_to_open_a_file(database_env: Callable[..., None], tmp_path: Path) -&gt; None:
+    database_env(path=str(tmp_path / &quot;load-help.db&quot;))
+
+    code, out, err = cli_runner(&quot;load&quot;, &quot;--help&quot;)
+
+    assert code == 0
+    assert &quot;csv&quot; in out
+    assert err == &quot;&quot;
+
+
+def test_help_takes_precedence_over_extra_arguments(monkeypatch: pytest.MonkeyPatch) -&gt; None:
+    calls: list[Any] = []
+    monkeypatch.setattr(ecb_fetch, &quot;download_archive&quot;, lambda *a, **k: calls.append(a) or b&quot;&quot;)
+
+    code, out, _ = cli_runner(&quot;fetch&quot;, &quot;--help&quot;, &quot;extra&quot;)
+
+    assert code == 0
+    assert out.strip() != &quot;&quot;
+    assert calls == []
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-FetchFailure.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-FetchFailure.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-FetchFailure.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 5112ea93-1d6b-49cf-9e59-0379796f95b9 drydock_core_id: 5112ea93-1d6b-49cf-9e59-0379796f95b9</p>
+<hr>
+<h1>FEATURE: Fetch Failure</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>A failed or unusable download makes <code>fxrates fetch</code> exit 1 and leave every stored rate unchanged.</td></tr><tr><td>Depends On</td><td>FEATURE-Fetch.md</td></tr><tr><td>Provides</td><td>fxrates fetch failure handling</td></tr><tr><td>Consumes</td><td>fetch.download_archive</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>If <code>fetch.download_archive</code> raises any exception, or the bytes are not a valid zip archive, or the archive lacks <code>eurofxref-hist.csv</code>, or the member cannot be decoded, <code>fxrates fetch</code> exits 1, prints nothing to stdout, and writes one diagnostic line to stderr. No write happens in these cases. An archive whose CSV is invalid is a rejected file and exits 3, as <code>load</code> does, with nothing stored.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC fetch-download-raises ===<br>Intent: When the download raises, fetch exits 1, prints nothing to stdout, and every stored rate is unchanged.<br>Requires: executable=python3; scope=test</p>
+<p>from unittest import mock from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2999-06-01&quot;, currency=&quot;ZZH&quot;, rate=&quot;4.40&quot;) before = [(r.date, r.currency, r.rate) for r in db.rates.list_all()]</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, side_effect=OSError(&quot;offline&quot;)): code, out, err = cli_runner(&quot;fetch&quot;) assert code == 1 assert out == &quot;&quot;</p>
+<p>with db_session() as db: after = [(r.date, r.currency, r.rate) for r in db.rates.list_all()] assert before == after === END AC fetch-download-raises ===</p>
+<p>=== AC fetch-bad-archive ===<br>Intent: Bytes that are not a zip archive make fetch exit 1 with nothing on stdout.<br>Requires: executable=python3; scope=test</p>
+<p>from unittest import mock from cli.testing import cli_runner</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=b&quot;this is not a zip&quot;): code, out, err = cli_runner(&quot;fetch&quot;) assert code == 1 assert out == &quot;&quot; === END AC fetch-bad-archive ===</p>
+<p>=== AC fetch-missing-member ===<br>Intent: A valid zip that lacks eurofxref-hist.csv makes fetch exit 1, and nothing is stored from the other member.<br>Requires: executable=python3; scope=test</p>
+<p>import io import zipfile from unittest import mock from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>date = &quot;2999-06-05&quot; zbuf = io.BytesIO() with zipfile.ZipFile(zbuf, &quot;w&quot;) as z: z.writestr(&quot;other.csv&quot;, f&quot;Date,ZZH,\n{date},1.5,\n&quot;)</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=zbuf.getvalue()): code, out, err = cli_runner(&quot;fetch&quot;) assert code == 1 assert out == &quot;&quot;</p>
+<p>with db_session() as db: assert db.rates.list_by_date(date=date) == [] === END AC fetch-missing-member ===</p>
+<p>=== AC fetch-invalid-csv-rejected ===<br>Intent: An archive whose CSV has an invalid rate is a rejected file: exit 3, nothing on stdout, and the valid first row is not stored.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import io import zipfile from unittest import mock from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>good_date = &quot;2999-06-12&quot; bad_date = &quot;2999-06-11&quot; buf = io.StringIO() w = csv.writer(buf, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;, &quot;ZZH&quot;, &quot;&quot;]) w.writerow([good_date, &quot;1.5&quot;, &quot;&quot;]) w.writerow([bad_date, &quot;1.0x&quot;, &quot;&quot;]) zbuf = io.BytesIO() with zipfile.ZipFile(zbuf, &quot;w&quot;) as z: z.writestr(&quot;eurofxref-hist.csv&quot;, buf.getvalue())</p>
+<p>with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=zbuf.getvalue()): code, out, err = cli_runner(&quot;fetch&quot;) assert code == 3 assert out == &quot;&quot;</p>
+<p>with db_session() as db: assert db.rates.list_by_date(date=good_date) == [] assert db.rates.list_by_date(date=bad_date) == [] === END AC fetch-invalid-csv-rejected ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Every failure test stubs the download; none opens a network connection.</li><li>A failed fetch writes nothing to stdout and leaves all stored rates unchanged.</li></ul></article>
+</main>
+</body>
+</html>

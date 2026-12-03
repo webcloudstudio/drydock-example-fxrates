@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-RateStorage.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-RateStorage.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-RateStorage.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: dcebf4f3-25ec-4d8c-a04b-68d4132de6cf drydock_core_id: dcebf4f3-25ec-4d8c-a04b-68d4132de6cf</p>
+<hr>
+<h1>FEATURE: Rate Storage</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Store validated ECB rate entries as exact published text, replacing the stored rate for the same date and currency.</td></tr><tr><td>Depends On</td><td>DATABASE.md, FEATURE-EcbParser.md</td></tr><tr><td>Provides</td><td>rates.store_history</td></tr><tr><td>Consumes</td><td>ecb.parse_history, rates.replace_rate</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>rates.store_history(db, entries)</code> is the only write path from parsed ECB data into the <code>rates</code> table. It lives in <code>fxrates_app/rates.py</code>. It runs only after <code>ecb.parse_history</code> has validated the whole file, so it never sees a partial or rejected file.</p>
+<h2>Interface</h2>
+<ul><li><code>entries</code> is an iterable of <code>(date, currency, rate_text)</code> tuples. <code>N/A</code> values never appear in it, so nothing is stored for them.</li><li>Each entry is written with <code>db.rates.replace_rate(date=..., currency=..., rate=...)</code>. The rate text is passed through unchanged. It is never converted to <code>float</code> or <code>Decimal</code> and never reformatted, so <code>0.943</code> stays <code>0.943</code> and <code>1.10</code> stays <code>1.10</code>.</li><li>A rate already stored for the same <code>(date, currency)</code> is replaced. Loading the same entries twice leaves the table unchanged, and a changed value replaces the stored one.</li><li>The return value is the tuple <code>(dates, rates)</code>: <code>dates</code> is the number of distinct dates in <code>entries</code>, and <code>rates</code> is the number of entries.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-001</code> — write: store a rate, replacing the stored one - supplies: <code>date</code>, <code>currency</code>, <code>rate</code> - returns: <code>id</code>, <code>date</code>, <code>currency</code>, <code>rate</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC rate-storage-exact-text ===<br>Intent: Entries are stored as the exact published text, including a trailing zero, and the returned counts match the distinct dates and entries supplied.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.rates import store_history</p>
+<p>entries = [ (&quot;2999-08-02&quot;, &quot;ZZP&quot;, &quot;1.10&quot;), (&quot;2999-08-02&quot;, &quot;ZZQ&quot;, &quot;0.943&quot;), (&quot;2999-08-01&quot;, &quot;ZZP&quot;, &quot;160.0&quot;), ]</p>
+<p>with db_session() as db: result = store_history(db, entries) assert tuple(result) == (len({e[0] for e in entries}), len(entries)) for d in {e[0] for e in entries}: expected = {c: r for dd, c, r in entries if dd == d} rows = db.rates.list_by_date(date=d) got = {row.currency: row.rate for row in rows} assert got == expected for row in rows: assert isinstance(row.rate, str) === END AC rate-storage-exact-text ===</p>
+<p>=== AC rate-storage-reload-unchanged ===<br>Intent: Storing the same entries twice leaves exactly the same rows, so a reload is idempotent.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.rates import store_history</p>
+<p>date = &quot;2999-08-10&quot; entries = [(date, &quot;ZZP&quot;, &quot;2.5&quot;), (date, &quot;ZZQ&quot;, &quot;3.75&quot;)]</p>
+<p>with db_session() as db: store_history(db, entries) first = [(r.date, r.currency, r.rate) for r in db.rates.list_by_date(date=date)] total_before = len(db.rates.list_all()) store_history(db, entries) second = [(r.date, r.currency, r.rate) for r in db.rates.list_by_date(date=date)] total_after = len(db.rates.list_all()) assert first == second assert total_after == total_before assert len(second) == len(entries) === END AC rate-storage-reload-unchanged ===</p>
+<p>=== AC rate-storage-replace-changed ===<br>Intent: A changed value for an existing date and currency replaces the stored value, and other currencies on that date are untouched.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.rates import store_history</p>
+<p>date = &quot;2999-08-20&quot; old = &quot;5.5&quot; new = &quot;5.6001&quot; other = &quot;9.9&quot;</p>
+<p>with db_session() as db: store_history(db, [(date, &quot;ZZP&quot;, old), (date, &quot;ZZQ&quot;, other)]) store_history(db, [(date, &quot;ZZP&quot;, new)]) got = {r.currency: r.rate for r in db.rates.list_by_date(date=date)} assert got == {&quot;ZZP&quot;: new, &quot;ZZQ&quot;: other} === END AC rate-storage-replace-changed ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>A rate is never stored as a floating point value and never reformatted.</li><li>Writes go only through <code>db.rates.replace_rate</code>; no SQL and no driver import in this module.</li><li>Nothing is written for an <code>N/A</code> value.</li></ul></article>
+</main>
+</body>
+</html>

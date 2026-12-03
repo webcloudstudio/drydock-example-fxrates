@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-ServeCommand.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-ServeCommand.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-ServeCommand.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: f7765d3c-7d23-4975-9944-cba2da94fe6f drydock_core_id: f7765d3c-7d23-4975-9944-cba2da94fe6f</p>
+<hr>
+<h1>FEATURE: Serve Command</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Run the HTTP API in the foreground on 127.0.0.1 with uvicorn and stop cleanly on SIGTERM.</td></tr><tr><td>Depends On</td><td>FEATURE-CliEntry.md, FEATURE-WebServer.md, FEATURE-Health.md, FEATURE-Init.md</td></tr><tr><td>Provides</td><td>fxrates serve</td></tr><tr><td>Consumes</td><td>app_server.create_app, GET /health, cli.main, fxrates_app.config.database_dsn</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>fxrates serve [--port &lt;n&gt;]</code> starts the JSON API. The supplied grader starts it on a free port and waits for <code>GET /health</code>.</p>
+<h2>Behavior</h2>
+<ul><li>Serves <code>app_server.main:app</code> with uvicorn on <code>127.0.0.1:&lt;n&gt;</code>, default port 8000, in the foreground.</li><li>Prints nothing to standard output.</li><li>SIGTERM stops the server cleanly with exit 0.</li><li>A <code>--port</code> value that is not an integer is a usage error and exits 2.</li><li>Before binding, the command checks that the selected store (from <code>database_dsn()</code>) exists and has the <code>rates</code> table, using read-only access. If the file is missing or the table is absent, it exits 1, writes one diagnostic line to standard error, and creates no database file or directory.</li><li>Ordinary opening never initializes a store.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by DATABASE.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC serve-health-and-sigterm ===<br>Intent: With an initialized scratch store, serve answers GET /health with 200 and status ok within a fixed deadline, and stops with exit 0 after SIGTERM.<br>Requires: executable=python3; scope=test</p>
+<p>import os import socket import subprocess import sys import time import urllib.request import json from drydock_acceptance import database_environment</p>
+<p>fxrates = os.path.abspath(&quot;fxrates&quot;)</p>
+<p>with database_environment(url=&quot;serve.db&quot;) as root: env = dict(os.environ) init = subprocess.run([fxrates, &quot;init&quot;], capture_output=True, text=True, env=env, cwd=str(root)) print(init.stdout) print(init.stderr, file=sys.stderr) assert init.returncode == 0</p>
+<p>sock = socket.socket() sock.bind((&quot;127.0.0.1&quot;, 0)) port = sock.getsockname()[1] sock.close()</p>
+<p>proc = subprocess.Popen( [fxrates, &quot;serve&quot;, &quot;--port&quot;, str(port)], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=str(root), ) status = None body = None try: deadline = time.time() + 30 while time.time() &lt; deadline: if proc.poll() is not None: break try: with urllib.request.urlopen(f&quot;http://127.0.0.1:{port}/health&quot;, timeout=2) as r: status = r.status body = json.loads(r.read()) break except Exception: time.sleep(0.5) finally: if proc.poll() is None: proc.terminate() try: out, err = proc.communicate(timeout=20) except subprocess.TimeoutExpired: proc.kill() out, err = proc.communicate() raise print(err.decode(&quot;utf-8&quot;, &quot;replace&quot;), file=sys.stderr) assert status == 200 assert body == {&quot;status&quot;: &quot;ok&quot;} assert proc.returncode == 0 assert out == b&quot;&quot; === END AC serve-health-and-sigterm ===</p>
+<p>=== AC serve-missing-store ===<br>Intent: Serve against a store file that does not exist exits 1, prints nothing on standard output, and creates no database file or directory.<br>Requires: executable=python3; scope=test</p>
+<p>import os import subprocess import sys from drydock_acceptance import database_environment</p>
+<p>fxrates = os.path.abspath(&quot;fxrates&quot;)</p>
+<p>with database_environment(url=&quot;missing/app.db&quot;) as root: result = subprocess.run( [fxrates, &quot;serve&quot;, &quot;--port&quot;, &quot;0&quot;], capture_output=True, text=True, env=dict(os.environ), cwd=str(root), timeout=60, ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 1 assert result.stdout == &quot;&quot; assert not (root / &quot;missing&quot;).exists() assert list(root.iterdir()) == [] === END AC serve-missing-store ===</p>
+<p>=== AC serve-uninitialized-store ===<br>Intent: Serve against an existing but empty database file with no rates table exits 1 and leaves the file empty.<br>Requires: executable=python3; scope=test</p>
+<p>import os import subprocess import sys from drydock_acceptance import database_environment</p>
+<p>fxrates = os.path.abspath(&quot;fxrates&quot;)</p>
+<p>with database_environment(url=&quot;empty.db&quot;) as root: store = root / &quot;empty.db&quot; store.write_bytes(b&quot;&quot;) result = subprocess.run( [fxrates, &quot;serve&quot;, &quot;--port&quot;, &quot;0&quot;], capture_output=True, text=True, env=dict(os.environ), cwd=str(root), timeout=60, ) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 1 assert result.stdout == &quot;&quot; assert store.stat().st_size == 0 === END AC serve-uninitialized-store ===</p>
+<p>=== AC serve-port-usage ===<br>Intent: A --port value that is not an integer is a usage error with exit 2 and nothing on standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;serve&quot;, &quot;--port&quot;, &quot;notaport&quot;) assert code == 2 assert out == &quot;&quot; === END AC serve-port-usage ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Serve never creates, initializes, or writes a database.</li><li>Serve binds only to 127.0.0.1.</li><li>Serve writes nothing to standard output.</li></ul></article>
+</main>
+</body>
+</html>

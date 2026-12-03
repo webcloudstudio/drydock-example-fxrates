@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_effective_date.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_effective_date.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_effective_date.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;``effective_date``: the latest stored publication on or before a requested date.
+
+Each test uses its own store under ``tmp_path`` and reads publications back through the repository.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+from fxrates_app.config import database_dsn
+from fxrates_app.effective import effective_date
+from persistence import Database, initialize_database
+
+
+@pytest.fixture
+def db(database_env: Callable[..., None], tmp_path: Path) -&gt; Iterator[Database]:
+    database_env(path=str(tmp_path / &quot;effective.db&quot;))
+    database = initialize_database(database_dsn())
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+def _seed(db: Database, *days: str) -&gt; None:
+    for day in days:
+        db.rates.replace_rate(date=day, currency=&quot;ZZA&quot;, rate=&quot;1.5&quot;)
+
+
+def test_exact_publication_date_resolves_to_itself(db: Database) -&gt; None:
+    _seed(db, &quot;2025-01-02&quot;, &quot;2025-01-06&quot;)
+
+    assert effective_date(db, &quot;2025-01-06&quot;) == &quot;2025-01-06&quot;
+
+
+def test_non_publication_day_falls_back_to_the_previous_publication(db: Database) -&gt; None:
+    _seed(db, &quot;2025-01-02&quot;, &quot;2025-01-06&quot;)
+
+    assert effective_date(db, &quot;2025-01-04&quot;) == &quot;2025-01-02&quot;
+
+
+def test_date_after_every_publication_resolves_to_the_latest(db: Database) -&gt; None:
+    _seed(db, &quot;2025-01-02&quot;, &quot;2025-01-06&quot;)
+
+    assert effective_date(db, &quot;2030-12-31&quot;) == &quot;2025-01-06&quot;
+
+
+def test_date_before_every_publication_resolves_to_none(db: Database) -&gt; None:
+    _seed(db, &quot;2025-01-02&quot;)
+
+    assert effective_date(db, &quot;1900-01-01&quot;) is None
+
+
+def test_empty_store_resolves_to_none_for_any_date(db: Database) -&gt; None:
+    assert effective_date(db, &quot;2025-01-02&quot;) is None
+    assert effective_date(db, None) is None
+
+
+def test_unbounded_request_resolves_to_the_latest_publication(db: Database) -&gt; None:
+    _seed(db, &quot;2025-01-02&quot;, &quot;2025-07-01&quot;, &quot;2025-03-03&quot;)
+
+    assert effective_date(db, None) == &quot;2025-07-01&quot;
+
+
+def test_publication_stored_after_a_call_is_seen_by_the_next_call(db: Database) -&gt; None:
+    _seed(db, &quot;2025-08-01&quot;)
+    assert effective_date(db, &quot;2025-08-09&quot;) == &quot;2025-08-01&quot;
+
+    _seed(db, &quot;2025-08-04&quot;)
+
+    assert effective_date(db, &quot;2025-08-09&quot;) == &quot;2025-08-04&quot;
+    assert effective_date(db, None) == &quot;2025-08-04&quot;
+
+
+def test_boundary_request_on_the_day_before_a_publication_excludes_it(db: Database) -&gt; None:
+    _seed(db, &quot;2025-01-06&quot;)
+
+    assert effective_date(db, &quot;2025-01-05&quot;) is None
+</pre></article>
+</main>
+</body>
+</html>

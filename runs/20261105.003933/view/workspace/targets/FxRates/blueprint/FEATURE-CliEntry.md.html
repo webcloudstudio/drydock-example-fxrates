@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-CliEntry.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-CliEntry.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-CliEntry.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 8c7828b9-a358-4258-adac-1ab6f0f76e0e drydock_core_id: 8c7828b9-a358-4258-adac-1ab6f0f76e0e</p>
+<hr>
+<h1>FEATURE: CLI Entry</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>The fxrates executable, the CLI dispatcher with a command registry, and the exit-code convention.</td></tr><tr><td>Depends On</td><td>ARCHITECTURE.md, DATABASE.md</td></tr><tr><td>Provides</td><td>fxrates, cli.main</td></tr><tr><td>Consumes</td><td>fxrates_app.config.database_dsn</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Provide the executable at the application root and the dispatcher that later command stories extend. This story registers no concrete command.</p>
+<h2>Interface</h2>
+<ul><li><code>fxrates</code>: an executable file at the application root. It activates <code>.venv</code> and calls</li></ul>
+<p><code>cli.main(sys.argv[1:])</code>, using the return value as the exit status.</p>
+<ul><li><code>cli/__init__.py</code>: <code>main(argv: list[str] | None = None) -&gt; int</code>.</li><li><code>cli/testing.py</code>: <code>cli_runner(*args) -&gt; (exit_code, stdout, stderr)</code>, as the foundation contract</li></ul>
+<p>states.</p>
+<ul><li><code>cli/registry.py</code>: <code>register(name: str, handler: Callable[[list[str]], int], help: str) -&gt; None</code>.</li></ul>
+<p>The handler receives the argument list after the command name and returns the exit code. <code>main</code> returns that value.</p>
+<ul><li>Exit codes: <code>0</code> success, <code>1</code> operational failure, <code>2</code> usage error, <code>3</code> rejected file.</li><li>A missing command, an unknown command, and any argparse error return <code>2</code>, with nothing on standard</li></ul>
+<p>output and diagnostics on standard error.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC dispatch-usage-errors ===<br>Intent: With no command or an unregistered command, main returns the usage exit code 2 and writes nothing to standard output.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner() assert code == 2 assert out == &quot;&quot;</p>
+<p>code, out, err = cli_runner(&quot;zz-unregistered-command&quot;) assert code == 2 assert out == &quot;&quot; === END AC dispatch-usage-errors ===</p>
+<p>=== AC registry-dispatch ===<br>Intent: A registered handler receives the arguments after the command name, and main returns the handler&#x27;s exit code unchanged.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.registry import register from cli.testing import cli_runner</p>
+<p>seen = []</p>
+<p>def failing(args): seen.append(list(args)) return 3</p>
+<p>def passing(args): seen.append(list(args)) return 0</p>
+<p>register(&quot;zz-probe-fail&quot;, failing, &quot;probe command that fails&quot;) register(&quot;zz-probe-pass&quot;, passing, &quot;probe command that passes&quot;)</p>
+<p>args = [&quot;alpha&quot;, &quot;beta&quot;] code, out, err = cli_runner(&quot;zz-probe-fail&quot;, *args) assert code == 3 assert seen == [args]</p>
+<p>code, out, err = cli_runner(&quot;zz-probe-pass&quot;) assert code == 0 assert seen == [args, []] === END AC registry-dispatch ===</p>
+<p>=== AC executable-exit-status ===<br>Intent: The fxrates executable exists at the application root, is executable, and exits with 2 and empty standard output for no command and for an unknown command.<br>Requires: executable=python3; scope=test</p>
+<p>import os import subprocess import sys</p>
+<p>assert os.path.isfile(&quot;fxrates&quot;) assert os.access(&quot;fxrates&quot;, os.X_OK)</p>
+<p>for argv in ([&quot;./fxrates&quot;], [&quot;./fxrates&quot;, &quot;zz-unknown-command&quot;]): result = subprocess.run(argv, capture_output=True, text=True, stdin=subprocess.DEVNULL) print(result.stdout) print(result.stderr, file=sys.stderr) assert result.returncode == 2 assert result.stdout == &quot;&quot; === END AC executable-exit-status ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Register no concrete command in this story.</li><li>Diagnostics go to standard error and never to standard output.</li><li>Do not open a database driver directly.</li></ul></article>
+</main>
+</body>
+</html>

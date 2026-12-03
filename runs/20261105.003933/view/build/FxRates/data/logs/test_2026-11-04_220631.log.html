@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/data/logs/test_2026-11-04_220631.log</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/data/logs/test_2026-11-04_220631.log</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../build/FxRates/data/logs/test_2026-11-04_220631.log">Raw file</a></div></header>
+<article class="doc"><pre>=== test started at 2026-11-04 22:06:31 ===
+Working dir: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application
+---
+........................................................................ [ 23%]
+........................................................................ [ 47%]
+........................................................................ [ 71%]
+...........................F............................................ [ 94%]
+................                                                         [100%]
+=================================== FAILURES ===================================
+__________________ test_connection_to_loopback_still_succeeds __________________
+
+    def test_connection_to_loopback_still_succeeds() -&gt; None:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+            server.bind((&quot;127.0.0.1&quot;, 0))
+            server.listen(1)
+            port = server.getsockname()[1]
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+&gt;               client.connect((&quot;127.0.0.1&quot;, port))
+
+tests/test_network_guard.py:29: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;socket.socket [closed] fd=-1, family=2, type=1, proto=0&gt;
+address = (&#x27;127.0.0.1&#x27;, 46283)
+
+    def guarded_connect(self: socket.socket, address: Any) -&gt; None:
+        if not _is_local_address(address):
+            raise OSError(f&quot;network connection denied in tests: {address!r}&quot;)
+&gt;       real_connect(self, address)
+E       OSError: [Errno 101] Network is unreachable
+
+tests/conftest.py:47: OSError
+=========================== short test summary info ============================
+FAILED tests/test_network_guard.py::test_connection_to_loopback_still_succeeds
+1 failed, 303 passed in 30.70s
+=== test finished at 2026-11-04 22:07:05 with exit 1 ===
+</pre></article>
+</main>
+</body>
+</html>

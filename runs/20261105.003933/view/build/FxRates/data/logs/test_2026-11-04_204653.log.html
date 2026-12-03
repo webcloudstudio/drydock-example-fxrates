@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/data/logs/test_2026-11-04_204653.log</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/data/logs/test_2026-11-04_204653.log</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../build/FxRates/data/logs/test_2026-11-04_204653.log">Raw file</a></div></header>
+<article class="doc"><pre>=== test started at 2026-11-04 20:46:53 ===
+Working dir: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/build/FxRates/.git/drydock-candidates/d81a50c1-cd10-4932-a8bf-5a17a36dfb4f/application
+---
+...F.................................................................... [ 36%]
+......................................FFFFF............................. [ 73%]
+...................................................                      [100%]
+=================================== FAILURES ===================================
+__________ test_only_documented_and_declared_endpoints_are_registered __________
+
+    def test_only_documented_and_declared_endpoints_are_registered() -&gt; None:
+        documentation_paths = {&quot;/openapi.json&quot;, &quot;/docs&quot;, &quot;/docs/oauth2-redirect&quot;, &quot;/redoc&quot;}
+        declared_paths = {&quot;/health&quot;, &quot;/currencies&quot;, &quot;/stats&quot;, &quot;/history/{code}&quot;}
+        paths = {getattr(route, &quot;path&quot;, &quot;&quot;) for route in create_app().routes}
+    
+&gt;       assert paths &lt;= documentation_paths | declared_paths
+E       AssertionError: assert {&#x27;&#x27;, &#x27;/docs&#x27;,...on&#x27;, &#x27;/redoc&#x27;} &lt;= {&#x27;/currencies...pi.json&#x27;, ...}
+E         
+E         Extra items in the left set:
+E         &#x27;&#x27;
+
+tests/test_app_factory.py:29: AssertionError
+___ test_history_lists_points_ascending_with_min_max_by_value_as_stored_text ___
+
+db = &lt;persistence.db.Database object at 0x74a364e12e70&gt;
+client = &lt;starlette.testclient.TestClient object at 0x74a364e1c800&gt;
+
+    def test_history_lists_points_ascending_with_min_max_by_value_as_stored_text(
+        db: Database, client: TestClient
+    ) -&gt; None:
+        seeded = [(&quot;2999-03-01&quot;, &quot;9.5&quot;), (&quot;2999-03-02&quot;, &quot;1.2&quot;), (&quot;2999-03-03&quot;, &quot;1.10&quot;), (&quot;2999-03-05&quot;, &quot;10.25&quot;)]
+        _seed(db, &quot;ZZH&quot;, seeded)
+    
+        response = client.get(&quot;/history/ZZH&quot;)
+    
+        assert response.status_code == 200
+        body = response.json()
+        assert body[&quot;currency&quot;] == &quot;ZZH&quot;
+        assert body[&quot;base&quot;] == &quot;EUR&quot;
+&gt;       assert body[&quot;count&quot;] == 4
+E       assert 0 == 4
+
+tests/test_http_routes.py:134: AssertionError
+___________ test_history_mean_is_exact_and_written_with_six_decimals ___________
+
+db = &lt;persistence.db.Database object at 0x74a364e02cc0&gt;
+client = &lt;starlette.testclient.TestClient object at 0x74a364e01610&gt;
+
+    def test_history_mean_is_exact_and_written_with_six_decimals(db: Database, client: TestClient) -&gt; None:
+        _seed(db, &quot;ZZK&quot;, [(&quot;2999-06-01&quot;, &quot;1.5&quot;), (&quot;2999-06-02&quot;, &quot;2.25&quot;)])
+    
+        body = client.get(&quot;/history/ZZK&quot;).json()
+    
+&gt;       assert body[&quot;mean&quot;] == &quot;1.875000&quot;
+E       AssertionError: assert None == &#x27;1.875000&#x27;
+
+tests/test_http_routes.py:145: AssertionError
+______________ test_history_mean_rounds_a_tie_half_to_even_upward ______________
+
+db = &lt;persistence.db.Database object at 0x74a364e02720&gt;
+client = &lt;starlette.testclient.TestClient object at 0x74a364e034a0&gt;
+
+    def test_history_mean_rounds_a_tie_half_to_even_upward(db: Database, client: TestClient) -&gt; None:
+        # (1.000001 + 1.000002) / 2 = 1.0000015; the sixth decimal 1 is odd, so the tie rounds to 2.
+        _seed(db, &quot;ZZJ&quot;, [(&quot;2999-05-01&quot;, &quot;1.000001&quot;), (&quot;2999-05-02&quot;, &quot;1.000002&quot;)])
+    
+&gt;       assert client.get(&quot;/history/ZZJ&quot;).json()[&quot;mean&quot;] == &quot;1.000002&quot;
+E       AssertionError: assert None == &#x27;1.000002&#x27;
+
+tests/test_http_routes.py:152: AssertionError
+_____________ test_history_mean_rounds_a_tie_half_to_even_downward _____________
+
+db = &lt;persistence.db.Database object at 0x74a364e029f0&gt;
+client = &lt;starlette.testclient.TestClient object at 0x74a364df88f0&gt;
+
+    def test_history_mean_rounds_a_tie_half_to_even_downward(db: Database, client: TestClient) -&gt; None:
+        # (1.000000 + 1.000001) / 2 = 1.0000005; the sixth decimal 0 is even, so the tie rounds to 0.
+        _seed(db, &quot;ZZL&quot;, [(&quot;2999-05-03&quot;, &quot;1.000000&quot;), (&quot;2999-05-04&quot;, &quot;1.000001&quot;)])
+    
+&gt;       assert client.get(&quot;/history/ZZL&quot;).json()[&quot;mean&quot;] == &quot;1.000000&quot;
+E       AssertionError: assert None == &#x27;1.000000&#x27;
+
+tests/test_http_routes.py:159: AssertionError
+_____ test_history_start_and_end_are_inclusive_and_each_can_be_given_alone _____
+
+db = &lt;persistence.db.Database object at 0x74a364dfb6b0&gt;
+client = &lt;starlette.testclient.TestClient object at 0x74a364de7a10&gt;
+
+    def test_history_start_and_end_are_inclusive_and_each_can_be_given_alone(
+        db: Database, client: TestClient
+    ) -&gt; None:
+        seeded = [(&quot;2999-04-01&quot;, &quot;2.1&quot;), (&quot;2999-04-02&quot;, &quot;2.2&quot;), (&quot;2999-04-03&quot;, &quot;2.3&quot;), (&quot;2999-04-04&quot;, &quot;2.4&quot;)]
+        _seed(db, &quot;ZZI&quot;, seeded)
+    
+        both = client.get(&quot;/history/ZZI&quot;, params={&quot;start&quot;: &quot;2999-04-02&quot;, &quot;end&quot;: &quot;2999-04-03&quot;}).json()
+        from_start = client.get(&quot;/history/ZZI&quot;, params={&quot;start&quot;: &quot;2999-04-02&quot;}).json()
+        to_end = client.get(&quot;/history/ZZI&quot;, params={&quot;end&quot;: &quot;2999-04-03&quot;}).json()
+    
+        assert [p[&quot;date&quot;] for p in both[&quot;points&quot;]] == [&quot;2999-04-02&quot;, &quot;2999-04-03&quot;]
+        assert both[&quot;count&quot;] == 2
+&gt;       assert [p[&quot;date&quot;] for p in from_start[&quot;points&quot;]] == [&quot;2999-04-02&quot;, &quot;2999-04-03&quot;, &quot;2999-04-04&quot;]
+E       AssertionError: assert [] == [&#x27;2999-04-02&#x27;... &#x27;2999-04-04&#x27;]
+E         
+E         Right contains 3 more items, first extra item: &#x27;2999-04-02&#x27;
+E         Use -v to get more diff
+
+tests/test_http_routes.py:174: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_app_factory.py::test_only_documented_and_declared_endpoints_are_registered
+FAILED tests/test_http_routes.py::test_history_lists_points_ascending_with_min_max_by_value_as_stored_text
+FAILED tests/test_http_routes.py::test_history_mean_is_exact_and_written_with_six_decimals
+FAILED tests/test_http_routes.py::test_history_mean_rounds_a_tie_half_to_even_upward
+FAILED tests/test_http_routes.py::test_history_mean_rounds_a_tie_half_to_even_downward
+FAILED tests/test_http_routes.py::test_history_start_and_end_are_inclusive_and_each_can_be_given_alone
+6 failed, 189 passed in 21.29s
+=== test finished at 2026-11-04 20:47:17 with exit 1 ===
+</pre></article>
+</main>
+</body>
+</html>

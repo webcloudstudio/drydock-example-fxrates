@@ -1,0 +1,26 @@
+Much of this already exists. Let me read the validation, routes, and CLI code.Validation and dispatch are already in place. Next I'll check the command handlers for argument counts and `--port`, then run the suite to see where things stand.The validators, route wiring, and command argument checks look complete on reading. I'll run the project suite to confirm the current state rather than assume it.The suite is green: 275 passed. Now I'll check whether the declared acceptance assertions for these two stories are actually exercised, and run them against the code.Existing tests cover many of these cases. To see what the declared assertions actually do, I'll run each assertion body directly against the code. The script lives in `/tmp`, outside the build directory.The failure came from my harness, not the code: I cleared `DATABASE_URL`, so the app read `data/app.db` while `db_session()` wrote elsewhere. I'll rerun against a scratch store in `/tmp` so the real `data/` is untouched.Still failing, and this time the store is clean, so the cause is more likely how `db_session()` isolates writes. I'll check how it works and how the existing route tests seed data.`db_session()` writes inside a rollback transaction, and the app opens its own connection, so the seeded row can't be visible to the request. I'll check the harness plugin to see whether it shares the connection under acceptance.The rollback session only shares its connection when the acceptance harness sets `_harness`. Outside the harness, the seeded row is in an uncommitted transaction that the app can't see. That explains my failure without implying a code defect. To check the actual behavior, I'll seed with normal autocommit writes instead.Behavior is correct: 404 for unknown currency on both sides and on history, 200 for the known pair. Before deciding what to add, I'll check which usage-error and validation cases the existing tests already cover.Existing tests already cover nearly every declared case. One thing to confirm: my first probe ran with `DATABASE_URL` empty, so `db_session()` may have touched the project's `data/app.db`. I'll verify that no seeded row was left behind, then run the project's own verification script.Both stories were already implemented in the build directory, so this step needed no code changes.
+
+**Checks run**
+
+- `sh bin/test.sh`: 275 passed, exit 0 (log in `data/logs/`).
+- Ran each declared assertion from FEATURE-RequestValidation.md and FEATURE-CliUsage.md directly against the code in a scratch store under `/tmp`. Malformed dates, convert parameters, date before first publication, all four usage-error cases, the argument-count cases, and the `--port` cases all pass.
+- Unknown currency, checked with autocommit seeding: `known→EUR` gives 200; `known→unknown` and `unknown→known` give 404; `/history/unknown` gives 404.
+
+**One unverified point**
+
+The `validation-unknown-currency-is-404` assertion seeds its row inside `db_session()`, which runs in a rollback transaction on its own connection. Outside the acceptance harness, the app's separate connection can't see that row, so the known-currency `/convert` returns 404 instead of 200. The code path is correct when the row is committed. Under the harness, `rollback_session` shares the harness connection (`persistence/db.py:377`), so it probably passes there, but I could not run it under the harness to confirm. I have not emitted `AC_BROKEN` for it.
+
+I also confirmed my probe left no rows in `data/app.db`.
+
+**Files changed:** none.
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- (none)
+
+SUMMARY:
+The validators in `app_server/validation.py` and the route wiring in `app_server/routes.py` already return 422 for malformed or impossible dates, malformed amounts, and missing parameters, and 404 for unknown currencies. The CLI in `cli/` and `fxrates_app/commands.py` already returns exit 2 with empty stdout for no command, an unknown command, wrong argument counts, and a non-integer `--port`. Existing tests in `tests/test_validation.py`, `tests/test_convert.py`, `tests/test_http_routes.py`, `tests/test_cli_dispatch.py`, `tests/test_fxrates_executable.py`, and the per-command test files cover these cases. The full suite passes.
+
+BLOCKERS:
+- None for the code. The `validation-unknown-currency-is-404` assertion's pass or fail depends on the acceptance harness sharing the seeding connection, which I could not run here.

@@ -1,0 +1,222 @@
+Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+  ✓ PASS        [1/107]  config-precedence                         foundation-python   ARCHITECTURE.md
+  ✓ PASS        [2/107]  project-files                             foundation-python   ARCHITECTURE.md
+  ✓ PASS        [3/107]  rates-replace-rate                        database            DATABASE.md
+  ✓ PASS        [4/107]  rates-list-all                            database            DATABASE.md
+  ✓ PASS        [5/107]  rates-list-by-date                        database            DATABASE.md
+  ✓ PASS        [6/107]  rates-list-by-currency                    database            DATABASE.md
+  ✓ PASS        [7/107]  app-factory                               web-server          FEATURE-WebServer.md
+  ✓ PASS        [8/107]  validation-date                           web-server          FEATURE-WebServer.md
+  ✓ PASS        [9/107]  validation-amount                         web-server          FEATURE-WebServer.md
+  ✓ PASS        [10/107]  validation-optional-date                  web-server          FEATURE-WebServer.md
+  ✓ PASS        [11/107]  dispatch-usage-errors                     cli-entry           FEATURE-CliEntry.md
+  ✓ PASS        [12/107]  registry-dispatch                         cli-entry           FEATURE-CliEntry.md
+  ✓ PASS        [13/107]  executable-exit-status                    cli-entry           FEATURE-CliEntry.md
+  ✓ PASS        [14/107]  init-creates-store                        init-command        FEATURE-Init.md
+  ✓ PASS        [15/107]  init-repeat-preserves                     init-command        FEATURE-Init.md
+  ✓ PASS        [16/107]  open-does-not-initialize                  init-command        FEATURE-Init.md
+  ✓ PASS        [17/107]  parse-valid-verbatim                      ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        [18/107]  parse-header-only                         ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        [19/107]  parse-rejects-invalid                     ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        [20/107]  parse-supplied-files                      ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        [21/107]  rate-storage-exact-text                   rate-storage        FEATURE-RateStorage.md
+  ✓ PASS        [22/107]  rate-storage-reload-unchanged             rate-storage        FEATURE-RateStorage.md
+  ✓ PASS        [23/107]  rate-storage-replace-changed              rate-storage        FEATURE-RateStorage.md
+  ✓ PASS        [24/107]  load-valid-file                           load-command        FEATURE-LoadCommand.md
+  ✓ PASS        [25/107]  load-twice-unchanged                      load-command        FEATURE-LoadCommand.md
+  ✓ PASS        [26/107]  load-header-only                          load-command        FEATURE-LoadCommand.md
+  ✓ PASS        [27/107]  load-rejected-file                        load-command        FEATURE-LoadCommand.md
+  ✓ PASS        [28/107]  load-repeated-date-rejected               load-command        FEATURE-LoadCommand.md
+  ✓ PASS        [29/107]  load-usage-error                          load-command        FEATURE-LoadCommand.md
+  ✓ PASS        [30/107]  load-missing-file                         load-unreadable     FEATURE-LoadUnreadable.md
+  ✓ PASS        [31/107]  load-directory-path                       load-unreadable     FEATURE-LoadUnreadable.md
+  ✓ PASS        [32/107]  load-undecodable-file                     load-unreadable     FEATURE-LoadUnreadable.md
+  ✓ PASS        [33/107]  fetch-success-stubbed                     fetch-download      FEATURE-Fetch.md
+  ✓ PASS        [34/107]  fetch-calls-download-once                 fetch-download      FEATURE-Fetch.md
+  ✓ PASS        [35/107]  fetch-usage-error                         fetch-download      FEATURE-Fetch.md
+  ✓ PASS        [36/107]  effective-date-on-or-before               effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        [37/107]  effective-date-none-before                effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        [38/107]  effective-date-latest                     effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        [39/107]  effective-date-sees-new-load              effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        [40/107]  health-ok                                 health              FEATURE-Health.md
+  ✓ PASS        [41/107]  health-no-database                        health              FEATURE-Health.md
+  ✓ PASS        [42/107]  currencies-lists-seeded                   currencies          FEATURE-Currencies.md
+  ✓ PASS        [43/107]  currencies-matches-repository             currencies          FEATURE-Currencies.md
+  ✓ PASS        [44/107]  currencies-empty-store                    currencies          FEATURE-Currencies.md
+  ✓ PASS        [45/107]  stats-counts-delta                        stats               FEATURE-Stats.md
+  ✓ PASS        [46/107]  stats-matches-repository                  stats               FEATURE-Stats.md
+  ✓ PASS        [47/107]  stats-empty-store                         stats               FEATURE-Stats.md
+  ✓ PASS        [48/107]  history-full-range                        history-summary     FEATURE-History.md
+  ✓ PASS        [49/107]  history-bounds-inclusive                  history-summary     FEATURE-History.md
+  ✓ PASS        [50/107]  history-mean-half-even                    history-summary     FEATURE-History.md
+  ✓ PASS        [51/107]  history-malformed-bounds                  history-summary     FEATURE-History.md
+  ✓ PASS        [52/107]  fetch-download-raises                     fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        [53/107]  fetch-bad-archive                         fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        [54/107]  fetch-missing-member                      fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        [55/107]  fetch-invalid-csv-rejected                fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        [56/107]  serve-health-and-sigterm                  serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        [57/107]  serve-missing-store                       serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        [58/107]  serve-uninitialized-store                 serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        [59/107]  serve-port-usage                          serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        [60/107]  history-unknown-currency                  history-unknown     FEATURE-HistoryUnknown.md
+  ✓ PASS        [61/107]  history-eur-not-found                     history-unknown     FEATURE-HistoryUnknown.md
+  ✓ PASS        [62/107]  history-known-out-of-range-not-404        history-unknown     FEATURE-HistoryUnknown.md
+  ✓ PASS        [63/107]  history-empty-after-range                 history-empty       FEATURE-HistoryEmpty.md
+  ✓ PASS        [64/107]  history-empty-start-after-end             history-empty       FEATURE-HistoryEmpty.md
+  ✓ PASS        [65/107]  history-empty-before-range                history-empty       FEATURE-HistoryEmpty.md
+  ✓ PASS        [66/107]  rates-by-date-exact                       rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        [67/107]  rates-by-date-fallback                    rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        [68/107]  rates-by-date-no-publication              rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        [69/107]  rates-by-date-invalid-date                rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        [70/107]  rates-by-date-sees-new-rows               rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        [71/107]  eur-base-ratio                            eur-base            FEATURE-EurBase.md
+  ✓ PASS        [72/107]  eur-base-implicit-one                     eur-base            FEATURE-EurBase.md
+  ✓ PASS        [73/107]  eur-base-same-currency                    eur-base            FEATURE-EurBase.md
+  ✓ PASS        [74/107]  eur-base-not-found                        eur-base            FEATURE-EurBase.md
+  ✓ PASS        [75/107]  eur-base-latest                           eur-base            FEATURE-EurBase.md
+  ✓ PASS        [76/107]  visibility-load-then-stats                serve-visibility    FEATURE-LoadVisibility.md
+  ✓ PASS        [77/107]  visibility-load-then-currencies           serve-visibility    FEATURE-LoadVisibility.md
+  ✓ PASS        [78/107]  rates-latest-newest                       rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        [79/107]  rates-latest-not-a-date                   rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        [80/107]  rates-latest-sees-new-publication         rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        [81/107]  rates-latest-empty-store                  rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        [82/107]  convert-known-formula                     convert-amount      FEATURE-Convert.md
+  ✓ PASS        [83/107]  convert-half-even                         convert-amount      FEATURE-Convert.md
+  ✓ PASS        [84/107]  convert-eur-base                          convert-amount      FEATURE-Convert.md
+  ✓ PASS        [85/107]  convert-same-currency                     convert-amount      FEATURE-Convert.md
+  ✓ PASS        [86/107]  convert-zero-amount                       convert-amount      FEATURE-Convert.md
+  ✓ PASS        [87/107]  convert-not-found                         convert-amount      FEATURE-Convert.md
+  ✓ PASS        [88/107]  convert-validation                        convert-amount      FEATURE-Convert.md
+  ✓ PASS        [89/107]  convert-latest-uses-latest-date           convert-latest      FEATURE-ConvertLatest.md
+  ✓ PASS        [90/107]  convert-latest-eur-leg                    convert-latest      FEATURE-ConvertLatest.md
+  ✓ PASS        [91/107]  convert-latest-validation                 convert-latest      FEATURE-ConvertLatest.md
+  ✓ PASS        [92/107]  validation-malformed-dates                request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        [93/107]  validation-convert-parameters             request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        [94/107]  validation-unknown-currency-is-404        request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        [95/107]  validation-date-before-first-publication  request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        [96/107]  cli-usage-no-command                      cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        [97/107]  cli-usage-unknown-command                 cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        [98/107]  cli-usage-argument-counts                 cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        [99/107]  cli-usage-port-not-integer                cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        [100/107]  cli-usage-valid-call-not-refused          cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        [101/107]  cli-help-top-level                        cli-help            FEATURE-CliHelp.md
+  ✓ PASS        [102/107]  cli-help-each-command                     cli-help            FEATURE-CliHelp.md
+  ✓ PASS        [103/107]  cli-help-no-database-access               cli-help            FEATURE-CliHelp.md
+  ✓ PASS        [104/107]  cli-help-no-network-access                cli-help            FEATURE-CliHelp.md
+  ✓ PASS        [105/107]  offline-suite-passes                      quality-offline     FEATURE-OfflineTests.md
+  ✓ PASS        [106/107]  offline-suite-denied-network              quality-offline     FEATURE-OfflineTests.md
+  ✓ PASS        [107/107]  grader-passes                             verification        VERIFICATION.md
+
+Acceptance verification: FxRates  (2026-11-05T03:23:49+00:00)
+  PASS 107   FAIL 0   UNVERIFIED 0   (107 AC)
+
+  ✓ PASS        config-precedence                         foundation-python   ARCHITECTURE.md
+  ✓ PASS        project-files                             foundation-python   ARCHITECTURE.md
+  ✓ PASS        rates-replace-rate                        database            DATABASE.md
+  ✓ PASS        rates-list-all                            database            DATABASE.md
+  ✓ PASS        rates-list-by-date                        database            DATABASE.md
+  ✓ PASS        rates-list-by-currency                    database            DATABASE.md
+  ✓ PASS        app-factory                               web-server          FEATURE-WebServer.md
+  ✓ PASS        validation-date                           web-server          FEATURE-WebServer.md
+  ✓ PASS        validation-amount                         web-server          FEATURE-WebServer.md
+  ✓ PASS        validation-optional-date                  web-server          FEATURE-WebServer.md
+  ✓ PASS        dispatch-usage-errors                     cli-entry           FEATURE-CliEntry.md
+  ✓ PASS        registry-dispatch                         cli-entry           FEATURE-CliEntry.md
+  ✓ PASS        executable-exit-status                    cli-entry           FEATURE-CliEntry.md
+  ✓ PASS        init-creates-store                        init-command        FEATURE-Init.md
+  ✓ PASS        init-repeat-preserves                     init-command        FEATURE-Init.md
+  ✓ PASS        open-does-not-initialize                  init-command        FEATURE-Init.md
+  ✓ PASS        parse-valid-verbatim                      ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        parse-header-only                         ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        parse-rejects-invalid                     ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        parse-supplied-files                      ecb-parser          FEATURE-EcbParser.md
+  ✓ PASS        rate-storage-exact-text                   rate-storage        FEATURE-RateStorage.md
+  ✓ PASS        rate-storage-reload-unchanged             rate-storage        FEATURE-RateStorage.md
+  ✓ PASS        rate-storage-replace-changed              rate-storage        FEATURE-RateStorage.md
+  ✓ PASS        load-valid-file                           load-command        FEATURE-LoadCommand.md
+  ✓ PASS        load-twice-unchanged                      load-command        FEATURE-LoadCommand.md
+  ✓ PASS        load-header-only                          load-command        FEATURE-LoadCommand.md
+  ✓ PASS        load-rejected-file                        load-command        FEATURE-LoadCommand.md
+  ✓ PASS        load-repeated-date-rejected               load-command        FEATURE-LoadCommand.md
+  ✓ PASS        load-usage-error                          load-command        FEATURE-LoadCommand.md
+  ✓ PASS        load-missing-file                         load-unreadable     FEATURE-LoadUnreadable.md
+  ✓ PASS        load-directory-path                       load-unreadable     FEATURE-LoadUnreadable.md
+  ✓ PASS        load-undecodable-file                     load-unreadable     FEATURE-LoadUnreadable.md
+  ✓ PASS        fetch-success-stubbed                     fetch-download      FEATURE-Fetch.md
+  ✓ PASS        fetch-calls-download-once                 fetch-download      FEATURE-Fetch.md
+  ✓ PASS        fetch-usage-error                         fetch-download      FEATURE-Fetch.md
+  ✓ PASS        effective-date-on-or-before               effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        effective-date-none-before                effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        effective-date-latest                     effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        effective-date-sees-new-load              effective-date      FEATURE-EffectiveDate.md
+  ✓ PASS        health-ok                                 health              FEATURE-Health.md
+  ✓ PASS        health-no-database                        health              FEATURE-Health.md
+  ✓ PASS        currencies-lists-seeded                   currencies          FEATURE-Currencies.md
+  ✓ PASS        currencies-matches-repository             currencies          FEATURE-Currencies.md
+  ✓ PASS        currencies-empty-store                    currencies          FEATURE-Currencies.md
+  ✓ PASS        stats-counts-delta                        stats               FEATURE-Stats.md
+  ✓ PASS        stats-matches-repository                  stats               FEATURE-Stats.md
+  ✓ PASS        stats-empty-store                         stats               FEATURE-Stats.md
+  ✓ PASS        history-full-range                        history-summary     FEATURE-History.md
+  ✓ PASS        history-bounds-inclusive                  history-summary     FEATURE-History.md
+  ✓ PASS        history-mean-half-even                    history-summary     FEATURE-History.md
+  ✓ PASS        history-malformed-bounds                  history-summary     FEATURE-History.md
+  ✓ PASS        fetch-download-raises                     fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        fetch-bad-archive                         fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        fetch-missing-member                      fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        fetch-invalid-csv-rejected                fetch-failure       FEATURE-FetchFailure.md
+  ✓ PASS        serve-health-and-sigterm                  serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        serve-missing-store                       serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        serve-uninitialized-store                 serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        serve-port-usage                          serve-command       FEATURE-ServeCommand.md
+  ✓ PASS        history-unknown-currency                  history-unknown     FEATURE-HistoryUnknown.md
+  ✓ PASS        history-eur-not-found                     history-unknown     FEATURE-HistoryUnknown.md
+  ✓ PASS        history-known-out-of-range-not-404        history-unknown     FEATURE-HistoryUnknown.md
+  ✓ PASS        history-empty-after-range                 history-empty       FEATURE-HistoryEmpty.md
+  ✓ PASS        history-empty-start-after-end             history-empty       FEATURE-HistoryEmpty.md
+  ✓ PASS        history-empty-before-range                history-empty       FEATURE-HistoryEmpty.md
+  ✓ PASS        rates-by-date-exact                       rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        rates-by-date-fallback                    rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        rates-by-date-no-publication              rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        rates-by-date-invalid-date                rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        rates-by-date-sees-new-rows               rates-by-date       FEATURE-RatesByDate.md
+  ✓ PASS        eur-base-ratio                            eur-base            FEATURE-EurBase.md
+  ✓ PASS        eur-base-implicit-one                     eur-base            FEATURE-EurBase.md
+  ✓ PASS        eur-base-same-currency                    eur-base            FEATURE-EurBase.md
+  ✓ PASS        eur-base-not-found                        eur-base            FEATURE-EurBase.md
+  ✓ PASS        eur-base-latest                           eur-base            FEATURE-EurBase.md
+  ✓ PASS        visibility-load-then-stats                serve-visibility    FEATURE-LoadVisibility.md
+  ✓ PASS        visibility-load-then-currencies           serve-visibility    FEATURE-LoadVisibility.md
+  ✓ PASS        rates-latest-newest                       rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        rates-latest-not-a-date                   rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        rates-latest-sees-new-publication         rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        rates-latest-empty-store                  rates-latest        FEATURE-RatesLatest.md
+  ✓ PASS        convert-known-formula                     convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-half-even                         convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-eur-base                          convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-same-currency                     convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-zero-amount                       convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-not-found                         convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-validation                        convert-amount      FEATURE-Convert.md
+  ✓ PASS        convert-latest-uses-latest-date           convert-latest      FEATURE-ConvertLatest.md
+  ✓ PASS        convert-latest-eur-leg                    convert-latest      FEATURE-ConvertLatest.md
+  ✓ PASS        convert-latest-validation                 convert-latest      FEATURE-ConvertLatest.md
+  ✓ PASS        validation-malformed-dates                request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        validation-convert-parameters             request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        validation-unknown-currency-is-404        request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        validation-date-before-first-publication  request-validation  FEATURE-RequestValidation.md
+  ✓ PASS        cli-usage-no-command                      cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        cli-usage-unknown-command                 cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        cli-usage-argument-counts                 cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        cli-usage-port-not-integer                cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        cli-usage-valid-call-not-refused          cli-usage           FEATURE-CliUsage.md
+  ✓ PASS        cli-help-top-level                        cli-help            FEATURE-CliHelp.md
+  ✓ PASS        cli-help-each-command                     cli-help            FEATURE-CliHelp.md
+  ✓ PASS        cli-help-no-database-access               cli-help            FEATURE-CliHelp.md
+  ✓ PASS        cli-help-no-network-access                cli-help            FEATURE-CliHelp.md
+  ✓ PASS        offline-suite-passes                      quality-offline     FEATURE-OfflineTests.md
+  ✓ PASS        offline-suite-denied-network              quality-offline     FEATURE-OfflineTests.md
+  ✓ PASS        grader-passes                             verification        VERIFICATION.md
+
+Soundings: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/targets/FxRates/SOUNDINGS.md
+Target - committed project workspace git store

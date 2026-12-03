@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/ARCHITECTURE_compact.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/ARCHITECTURE_compact.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/ARCHITECTURE_compact.md">Raw file</a></div></header>
+<article class="doc"><p>&lt;!-- Compacted from ARCHITECTURE.md sha256=45bebd75157fd8b63549cee0b147eefb03202f171fce73a52672d97de0d3803f on 2026-11-04 by drydock build agent --&gt;</p>
+<p>Project: fxrates (Python 3.11+, uv, FastAPI/uvicorn, SQLite via generated <code>persistence</code> package).<br>Config boundary: <code>fxrates_app.config.database_dsn() -&gt; str</code>. Order: env <code>DATABASE_URL</code> (returned unchanged, incl. <code>sqlite://</code> prefix), then <code>DATABASE_PATH</code> (returned unchanged), then <code>data/app.db</code>. Unset or empty = skipped. Read at call time. Return value goes to <code>persistence.open_database(dsn)</code>.<br>Constants: <code>DATABASE_URL_ENV</code>, <code>DATABASE_PATH_ENV</code>, <code>DEFAULT_DATABASE_PATH</code> in <code>fxrates_app.config</code>.<br>Test runner: <code>sh bin/test.sh</code> runs <code>python -m pytest -q</code> in <code>.venv</code>; exit 0 on pass, non-zero on failure; log in <code>data/logs/</code>.<br>Pytest: <code>testpaths=[&quot;tests&quot;]</code>, <code>pythonpath=[&quot;.&quot;]</code>. Fixture <code>database_env</code> in <code>tests/conftest.py</code>.<br>Dependencies: runtime <code>fastapi</code>, <code>uvicorn</code>; dev group <code>pytest</code>, <code>httpx2</code>. Lock: <code>uv.lock</code>.<br>Env template: <code>.env.example</code> documents DATABASE_URL and DATABASE_PATH.</p></article>
+</main>
+</body>
+</html>

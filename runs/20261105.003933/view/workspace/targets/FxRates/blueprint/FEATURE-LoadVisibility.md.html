@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-LoadVisibility.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-LoadVisibility.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-LoadVisibility.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 2c667d6c-44e4-4efa-8238-a8936f89a6f8 drydock_core_id: 2c667d6c-44e4-4efa-8238-a8936f89a6f8</p>
+<hr>
+<h1>FEATURE: Load Visibility</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>A load that completes while the server runs is visible to the next HTTP request.</td></tr><tr><td>Depends On</td><td>FEATURE-ServeCommand.md, FEATURE-LoadCommand.md, FEATURE-Stats.md</td></tr><tr><td>Consumes</td><td>fxrates load, GET /stats, fxrates serve</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>The service reads the store afresh on each request, so rates loaded with <code>fxrates load</code> while <code>fxrates serve</code> is running appear without a restart.</p>
+<h2>Behavior</h2>
+<ul><li>Request handling holds no cache of rows, counts, or connections between requests.</li><li>Each request opens its own view of the store through the persistence library, so a committed load is seen by the next request.</li><li>Re-loading the same file leaves what the API reports unchanged.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by DATABASE.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC visibility-load-then-stats ===<br>Intent: Stats read before a load and after it differ by exactly the dates and rates in the loaded file, and loading the same file again changes nothing.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner from app_server.testing import web_client</p>
+<p>codes = [&quot;ZZX&quot;, &quot;ZZY&quot;] rows = [ (&quot;2998-05-02&quot;, [&quot;1.25&quot;, &quot;2.5&quot;]), (&quot;2998-05-01&quot;, [&quot;1.5&quot;, &quot;N/A&quot;]), ] stored = sum(1 for _, values in rows for v in values if v != &quot;N/A&quot;)</p>
+<p>with tempfile.TemporaryDirectory() as tmp: path = os.path.join(tmp, &quot;visibility.csv&quot;) with open(path, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as handle: writer = csv.writer(handle, lineterminator=&quot;\n&quot;) writer.writerow([&quot;Date&quot;] + codes + [&quot;&quot;]) for d, values in rows: writer.writerow([d] + values + [&quot;&quot;])</p>
+<p>client = web_client() response = client.get(&quot;/stats&quot;) assert response.status_code == 200 before = response.json()</p>
+<p>code, out, err = cli_runner(&quot;load&quot;, path) assert code == 0 parsed = list(csv.reader(out.splitlines())) assert parsed[0] == [&quot;dates&quot;, &quot;rates&quot;] assert parsed[1] == [str(len(rows)), str(stored)]</p>
+<p>response = client.get(&quot;/stats&quot;) assert response.status_code == 200 after = response.json() assert after[&quot;dates&quot;] == before[&quot;dates&quot;] + len(rows) assert after[&quot;rates&quot;] == before[&quot;rates&quot;] + stored assert after[&quot;last&quot;] &gt;= max(d for d, _ in rows)</p>
+<p>code, out, err = cli_runner(&quot;load&quot;, path) assert code == 0</p>
+<p>response = client.get(&quot;/stats&quot;) assert response.status_code == 200 assert response.json() == after === END AC visibility-load-then-stats ===</p>
+<p>=== AC visibility-load-then-currencies ===<br>Intent: A currency introduced by a load shows up in the very next GET /currencies, and was absent before the load.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner from app_server.testing import web_client</p>
+<p>currency = &quot;ZZQ&quot; date = &quot;2998-04-01&quot; rate = &quot;3.125&quot;</p>
+<p>with tempfile.TemporaryDirectory() as tmp: path = os.path.join(tmp, &quot;one.csv&quot;) with open(path, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as handle: writer = csv.writer(handle, lineterminator=&quot;\n&quot;) writer.writerow([&quot;Date&quot;, currency, &quot;&quot;]) writer.writerow([date, rate, &quot;&quot;])</p>
+<p>client = web_client() response = client.get(&quot;/currencies&quot;) assert response.status_code == 200 assert currency not in response.json()[&quot;currencies&quot;]</p>
+<p>code, out, err = cli_runner(&quot;load&quot;, path) assert code == 0</p>
+<p>response = client.get(&quot;/currencies&quot;) assert response.status_code == 200 assert currency in response.json()[&quot;currencies&quot;] === END AC visibility-load-then-currencies ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>No module-level or process-level cache of rows or counts may sit between a request and the store.</li><li>A rejected load changes nothing that the API reports.</li></ul></article>
+</main>
+</body>
+</html>

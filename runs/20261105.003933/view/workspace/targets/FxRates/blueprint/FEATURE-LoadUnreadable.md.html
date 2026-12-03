@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-LoadUnreadable.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-LoadUnreadable.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-LoadUnreadable.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: ab35cb06-f46f-435b-92b7-18e616bdc025 drydock_core_id: ab35cb06-f46f-435b-92b7-18e616bdc025</p>
+<hr>
+<h1>FEATURE: Load Unreadable File</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Report an unreadable, missing, or non-decodable load file as an operational failure with exit status 1.</td></tr><tr><td>Depends On</td><td>FEATURE-LoadCommand.md</td></tr><tr><td>Provides</td><td>fxrates load read failure</td></tr><tr><td>Consumes</td><td>fxrates load</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>When <code>fxrates load</code> cannot read its file, the failure is operational (exit 1), not a validation rejection (exit 3). Any <code>OSError</code> raised while opening or reading the path, and any <code>UnicodeDecodeError</code> while decoding it, exits 1. Stdout stays empty, one diagnostic line goes to stderr, and nothing is stored. The read happens before any database open or write.</p>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC load-missing-file ===<br>Intent: A path that does not exist exits 1 with nothing on stdout and stores nothing new.<br>Requires: executable=python3; scope=test</p>
+<p>import os import tempfile from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>with db_session() as db: before = [(r.date, r.currency, r.rate) for r in db.rates.list_all()]</p>
+<p>with tempfile.TemporaryDirectory() as d: missing = os.path.join(d, &quot;no-such-file.csv&quot;) code, out, err = cli_runner(&quot;load&quot;, missing) assert code == 1 assert out == &quot;&quot;</p>
+<p>with db_session() as db: after = [(r.date, r.currency, r.rate) for r in db.rates.list_all()] assert before == after === END AC load-missing-file ===</p>
+<p>=== AC load-directory-path ===<br>Intent: A path naming a directory cannot be read and exits 1 with nothing on stdout.<br>Requires: executable=python3; scope=test</p>
+<p>import tempfile from cli.testing import cli_runner</p>
+<p>with tempfile.TemporaryDirectory() as d: code, out, err = cli_runner(&quot;load&quot;, d) assert code == 1 assert out == &quot;&quot; === END AC load-directory-path ===</p>
+<p>=== AC load-undecodable-file ===<br>Intent: A file whose bytes are not valid text exits 1, not 3, with nothing on stdout.<br>Requires: executable=python3; scope=test</p>
+<p>import os import tempfile from cli.testing import cli_runner</p>
+<p>with tempfile.TemporaryDirectory() as d: p = os.path.join(d, &quot;binary.csv&quot;) with open(p, &quot;wb&quot;) as f: f.write(b&quot;\xff\xfe\x00\xff&quot;) code, out, err = cli_runner(&quot;load&quot;, p) assert code == 1 assert out == &quot;&quot; === END AC load-undecodable-file ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Exit 1 is for read failures only; exit 3 is reserved for validation rejection.</li><li>No rate is stored when the file cannot be read.</li></ul></article>
+</main>
+</body>
+</html>

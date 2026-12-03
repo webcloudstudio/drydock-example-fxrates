@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/serve.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/serve.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/serve.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;``fxrates serve``: run the JSON API on 127.0.0.1 in the foreground.
+
+Before binding, ``check_store`` confirms the selected store exists and declares a ``rates`` table.
+It never creates or initializes anything: a missing or empty file is refused without being opened,
+so no database file or directory appears. ``run`` serves ``app_server.main:app`` with uvicorn and
+returns normally after SIGTERM or SIGINT.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import contextlib
+import signal
+from collections.abc import Iterator
+from pathlib import Path
+
+import uvicorn
+
+from app_server.main import app
+from persistence import PersistenceError, open_database
+
+__all__ = [&quot;DEFAULT_PORT&quot;, &quot;HOST&quot;, &quot;StoreNotReady&quot;, &quot;check_store&quot;, &quot;run&quot;]
+
+HOST = &quot;127.0.0.1&quot;
+DEFAULT_PORT = 8000
+SERVED_TABLE = &quot;rates&quot;
+
+
+class StoreNotReady(Exception):
+    &quot;&quot;&quot;The selected store is missing, empty, or lacks the ``rates`` table.&quot;&quot;&quot;
+
+
+def check_store(dsn: str) -&gt; None:
+    &quot;&quot;&quot;Raise ``StoreNotReady`` unless ``dsn`` names an existing store that declares ``rates``.
+
+    A file-backed store that is missing or zero bytes is refused before it is opened, because
+    opening a SQLite file can write to it. Anything else is opened once, read for the table&#x27;s
+    columns, and closed; the table is read by its declared name, not by any SQL written here.
+    &quot;&quot;&quot;
+    location = _file_location(dsn)
+    if location is not None:
+        if not location.is_file():
+            raise StoreNotReady(f&quot;store {location} does not exist; run &#x27;fxrates init&#x27; first&quot;)
+        if location.stat().st_size == 0:
+            raise StoreNotReady(f&quot;store {location} is empty; run &#x27;fxrates init&#x27; first&quot;)
+    try:
+        database = open_database(dsn)
+    except PersistenceError as exc:
+        raise StoreNotReady(f&quot;store {dsn} cannot be opened: {exc}&quot;) from exc
+    try:
+        cursor = database.driver.connect().cursor()
+        try:
+            columns = database.driver.existing_columns(cursor, SERVED_TABLE)
+        finally:
+            cursor.close()
+    except Exception as exc:  # noqa: BLE001 - every driver failure is a refusal to serve
+        raise StoreNotReady(f&quot;store {dsn} cannot be read: {exc}&quot;) from exc
+    finally:
+        database.close()
+    if columns is None:
+        raise StoreNotReady(f&quot;store {dsn} has no {SERVED_TABLE} table; run &#x27;fxrates init&#x27; first&quot;)
+
+
+def run(port: int) -&gt; None:
+    &quot;&quot;&quot;Serve the application on ``HOST:port`` in the foreground until SIGTERM or SIGINT.&quot;&quot;&quot;
+    config = uvicorn.Config(app, host=HOST, port=port, log_config=None)
+    _StopOnSignal(config).run()
+
+
+def _file_location(dsn: str) -&gt; Path | None:
+    &quot;&quot;&quot;The file a DSN names, or ``None`` for a non-file engine or an in-memory store.&quot;&quot;&quot;
+    scheme, separator, remainder = dsn.partition(&quot;://&quot;)
+    if not separator:
+        return Path(dsn)
+    if scheme.lower() != &quot;sqlite&quot; or remainder in (&quot;&quot;, &quot;:memory:&quot;):
+        return None
+    return Path(remainder)
+
+
+class _StopOnSignal(uvicorn.Server):
+    &quot;&quot;&quot;uvicorn stops on SIGTERM but then re-raises the signal, which ends the process by that
+    signal rather than with exit status 0. This override stops the server and returns normally.&quot;&quot;&quot;
+
+    @contextlib.contextmanager
+    def capture_signals(self) -&gt; Iterator[None]:
+        originals = {sig: signal.signal(sig, self.handle_exit) for sig in (signal.SIGINT, signal.SIGTERM)}
+        try:
+            yield
+        finally:
+            for sig, handler in originals.items():
+                signal.signal(sig, handler)
+</pre></article>
+</main>
+</body>
+</html>

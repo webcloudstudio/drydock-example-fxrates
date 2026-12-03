@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_fxrates_executable.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_fxrates_executable.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_fxrates_executable.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Packaging check: the fxrates executable at the application root. The only subprocess test.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_executable_exists_and_is_executable() -&gt; None:
+    script = ROOT / &quot;fxrates&quot;
+
+    assert script.is_file()
+    assert os.access(script, os.X_OK)
+
+
+@pytest.mark.parametrize(&quot;argv&quot;, [[], [&quot;zz-unknown-command&quot;]])
+def test_executable_exits_two_with_empty_stdout_for_usage_errors(argv: list[str]) -&gt; None:
+    result = subprocess.run(
+        [&quot;./fxrates&quot;, *argv],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+        timeout=60,
+    )
+
+    assert result.returncode == 2
+    assert result.stdout == &quot;&quot;
+</pre></article>
+</main>
+</body>
+</html>

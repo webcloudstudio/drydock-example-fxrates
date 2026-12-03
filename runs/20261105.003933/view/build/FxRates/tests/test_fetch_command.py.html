@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_fetch_command.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_fetch_command.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_fetch_command.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;``fxrates fetch``: download through the replaceable function, unpack the CSV, load it like ``load``.
+
+Every test stubs ``fxrates_app.fetch.download_archive`` so no network connection is opened. Each
+test runs against its own store under ``tmp_path``; rates are read back through ``open_database``.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import csv
+import io
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+from cli import registry
+from cli.errors import EXIT_OK, EXIT_OPERATIONAL, EXIT_REJECTED_FILE, EXIT_USAGE
+from cli.testing import cli_runner
+from fxrates_app import fetch
+from fxrates_app.config import database_dsn
+from persistence import open_database
+
+
+def _csv_text(header: list[str], rows: list[list[str]]) -&gt; str:
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator=&quot;\n&quot;)
+    writer.writerow(header)
+    for row in rows:
+        writer.writerow(row)
+    return buf.getvalue()
+
+
+def _zip_bytes(member: str, text: str) -&gt; bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, &quot;w&quot;) as bundle:
+        bundle.writestr(member, text)
+    return buf.getvalue()
+
+
+def _archive(text: str) -&gt; bytes:
+    return _zip_bytes(fetch.ARCHIVE_MEMBER, text)
+
+
+def _read_rates(dsn: str) -&gt; list[tuple[str, str, str]]:
+    db = open_database(dsn)
+    try:
+        return [(row.date, row.currency, row.rate) for row in db.rates.list_all()]
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def store(database_env: Callable[..., None], tmp_path: Path) -&gt; str:
+    &quot;&quot;&quot;An initialized, empty store private to this test; returns its DSN.&quot;&quot;&quot;
+    database_env(path=str(tmp_path / &quot;fetch.db&quot;))
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+    return database_dsn()
+
+
+# --- registration and usage ------------------------------------------------------------------
+
+
+def test_fetch_is_registered_as_a_command() -&gt; None:
+    assert registry.lookup(&quot;fetch&quot;) is not None
+
+
+def test_fetch_with_an_argument_is_a_usage_error_and_does_not_download(store: str) -&gt; None:
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;) as stub:
+        code, out, err = cli_runner(&quot;fetch&quot;, &quot;unexpected&quot;)
+
+    assert code == EXIT_USAGE
+    assert out == &quot;&quot;
+    assert err != &quot;&quot;
+    assert stub.call_count == 0
+    assert _read_rates(store) == []
+
+
+# --- successful loads ------------------------------------------------------------------------
+
+
+def test_fetch_calls_the_download_function_exactly_once(store: str) -&gt; None:
+    payload = _archive(_csv_text([&quot;Date&quot;, &quot;ZZF&quot;, &quot;&quot;], []))
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=payload) as stub:
+        code, _, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OK
+    assert stub.call_count == 1
+
+
+def test_fetch_reports_stored_counts_on_stdout(store: str) -&gt; None:
+    text = _csv_text(
+        [&quot;Date&quot;, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;&quot;],
+        [[&quot;2999-04-03&quot;, &quot;1.25&quot;, &quot;160.0&quot;, &quot;&quot;], [&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;N/A&quot;, &quot;&quot;]],
+    )
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=_archive(text)):
+        code, out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OK
+    assert out == &quot;dates,rates\n2,3\n&quot;
+
+
+def test_fetch_stores_every_non_na_rate_as_published_text(store: str) -&gt; None:
+    text = _csv_text(
+        [&quot;Date&quot;, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;&quot;],
+        [[&quot;2999-04-03&quot;, &quot;1.25&quot;, &quot;160.0&quot;, &quot;&quot;], [&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;N/A&quot;, &quot;&quot;]],
+    )
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=_archive(text)):
+        cli_runner(&quot;fetch&quot;)
+
+    assert _read_rates(store) == [
+        (&quot;2999-04-02&quot;, &quot;ZZA&quot;, &quot;1.5&quot;),
+        (&quot;2999-04-03&quot;, &quot;ZZA&quot;, &quot;1.25&quot;),
+        (&quot;2999-04-03&quot;, &quot;ZZB&quot;, &quot;160.0&quot;),
+    ]
+
+
+def test_fetch_of_an_empty_history_stores_nothing_and_reports_zero(store: str) -&gt; None:
+    text = _csv_text([&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [])
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=_archive(text)):
+        code, out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OK
+    assert out == &quot;dates,rates\n0,0\n&quot;
+    assert _read_rates(store) == []
+
+
+def test_fetch_twice_with_the_same_archive_leaves_the_same_rates(store: str) -&gt; None:
+    text = _csv_text([&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;&quot;]])
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=_archive(text)):
+        first = cli_runner(&quot;fetch&quot;)
+        second = cli_runner(&quot;fetch&quot;)
+
+    assert first[0] == second[0] == EXIT_OK
+    assert _read_rates(store) == [(&quot;2999-04-02&quot;, &quot;ZZA&quot;, &quot;1.5&quot;)]
+
+
+def test_fetch_and_load_of_the_same_csv_produce_the_same_output_and_rates(
+    store: str, tmp_path: Path
+) -&gt; None:
+    text = _csv_text([&quot;Date&quot;, &quot;ZZA&quot;, &quot;ZZB&quot;, &quot;&quot;], [[&quot;2999-05-01&quot;, &quot;1.1&quot;, &quot;N/A&quot;, &quot;&quot;]])
+    path = tmp_path / &quot;same.csv&quot;
+    path.write_text(text, encoding=&quot;utf-8&quot;, newline=&quot;&quot;)
+
+    load_code, load_out, _ = cli_runner(&quot;load&quot;, str(path))
+    loaded_rates = _read_rates(store)
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=_archive(text)):
+        fetch_code, fetch_out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert load_code == fetch_code == EXIT_OK
+    assert load_out == fetch_out == &quot;dates,rates\n1,1\n&quot;
+    assert _read_rates(store) == loaded_rates == [(&quot;2999-05-01&quot;, &quot;ZZA&quot;, &quot;1.1&quot;)]
+
+
+# --- rejected and failing downloads ----------------------------------------------------------
+
+
+def test_rejected_csv_exits_3_with_nothing_on_stdout_and_nothing_stored(store: str) -&gt; None:
+    text = _csv_text([&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-02&quot;, &quot;not-a-rate&quot;, &quot;&quot;]])
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=_archive(text)):
+        code, out, err = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_REJECTED_FILE
+    assert out == &quot;&quot;
+    assert err != &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_download_failure_exits_1_and_stores_nothing(store: str) -&gt; None:
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, side_effect=OSError(&quot;network unreachable&quot;)):
+        code, out, err = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert err != &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_download_timeout_exits_1_and_stores_nothing(store: str) -&gt; None:
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, side_effect=TimeoutError(&quot;timed out&quot;)):
+        code, out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+@pytest.mark.parametrize(&quot;failure&quot;, [RuntimeError(&quot;boom&quot;), ValueError(&quot;bad response&quot;)])
+def test_download_raising_any_exception_exits_1_and_stores_nothing(store: str, failure: Exception) -&gt; None:
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, side_effect=failure):
+        code, out, err = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert err.count(&quot;\n&quot;) == 1
+    assert _read_rates(store) == []
+
+
+def test_downloaded_bytes_that_are_not_a_zip_exit_1_and_store_nothing(store: str) -&gt; None:
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=b&quot;&lt;html&gt;not a zip&lt;/html&gt;&quot;):
+        code, out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+def test_archive_without_the_history_csv_exits_1_and_stores_nothing(store: str) -&gt; None:
+    payload = _zip_bytes(&quot;other.csv&quot;, _csv_text([&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;&quot;]]))
+
+    with mock.patch(&quot;fxrates_app.fetch.download_archive&quot;, return_value=payload):
+        code, out, _ = cli_runner(&quot;fetch&quot;)
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+    assert _read_rates(store) == []
+
+
+# --- archive extraction and download, without a connection -----------------------------------
+
+
+def test_extract_csv_text_returns_the_member_text() -&gt; None:
+    text = _csv_text([&quot;Date&quot;, &quot;ZZA&quot;, &quot;&quot;], [[&quot;2999-04-02&quot;, &quot;1.5&quot;, &quot;&quot;]])
+
+    assert fetch.extract_csv_text(_archive(text)) == text
+
+
+def test_extract_csv_text_rejects_non_utf8_member() -&gt; None:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, &quot;w&quot;) as bundle:
+        bundle.writestr(fetch.ARCHIVE_MEMBER, b&quot;\xff\xfe\xfa&quot;)
+
+    with pytest.raises(fetch.ArchiveError):
+        fetch.extract_csv_text(buf.getvalue())
+
+
+def test_download_archive_fetches_the_ecb_url_with_a_finite_timeout() -&gt; None:
+    response = mock.MagicMock()
+    response.__enter__.return_value.read.return_value = b&quot;PK-bytes&quot;
+    response.__exit__.return_value = False
+
+    with mock.patch(&quot;fxrates_app.fetch.urlopen&quot;, return_value=response) as opener:
+        data = fetch.download_archive()
+
+    assert data == b&quot;PK-bytes&quot;
+    assert opener.call_count == 1
+    args, kwargs = opener.call_args
+    assert args[0] == &quot;https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip&quot;
+    assert kwargs[&quot;timeout&quot;] == 60
+</pre></article>
+</main>
+</body>
+</html>

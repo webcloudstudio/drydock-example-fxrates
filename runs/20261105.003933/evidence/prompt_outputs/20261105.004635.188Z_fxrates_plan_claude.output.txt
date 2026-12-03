@@ -1,0 +1,640 @@
+=== BEGIN ARTIFACT FEATURE-RateStorage.md ===
+# FEATURE: Rate Storage
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Store validated ECB rate entries as exact published text, replacing the stored rate for the same date and currency. |
+| Depends On | DATABASE.md, FEATURE-EcbParser.md |
+| Provides | rates.store_history |
+| Consumes | ecb.parse_history, rates.replace_rate |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`rates.store_history(db, entries)` is the only write path from parsed ECB data into the `rates` table. It lives in `fxrates_app/rates.py`. It runs only after `ecb.parse_history` has validated the whole file, so it never sees a partial or rejected file.
+
+## Interface
+
+- `entries` is an iterable of `(date, currency, rate_text)` tuples. `N/A` values never appear in it, so nothing is stored for them.
+- Each entry is written with `db.rates.replace_rate(date=..., currency=..., rate=...)`. The rate text is passed through unchanged. It is never converted to `float` or `Decimal` and never reformatted, so `0.943` stays `0.943` and `1.10` stays `1.10`.
+- A rate already stored for the same `(date, currency)` is replaced. Loading the same entries twice leaves the table unchanged, and a changed value replaces the stored one.
+- The return value is the tuple `(dates, rates)`: `dates` is the number of distinct dates in `entries`, and `rates` is the number of entries.
+
+## Database Interface
+
+- `FEATURE-RATE-001` — write: store a rate, replacing the stored one - supplies: `date`, `currency`, `rate` - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC rate-storage-exact-text ===
+Intent: Entries are stored as the exact published text, including a trailing zero, and the returned counts match the distinct dates and entries supplied.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.rates import store_history
+
+entries = [
+    ("2999-08-02", "ZZP", "1.10"),
+    ("2999-08-02", "ZZQ", "0.943"),
+    ("2999-08-01", "ZZP", "160.0"),
+]
+
+with db_session() as db:
+    result = store_history(db, entries)
+    assert tuple(result) == (len({e[0] for e in entries}), len(entries))
+    for d in {e[0] for e in entries}:
+        expected = {c: r for dd, c, r in entries if dd == d}
+        rows = db.rates.list_by_date(date=d)
+        got = {row.currency: row.rate for row in rows}
+        assert got == expected
+        for row in rows:
+            assert isinstance(row.rate, str)
+=== END AC rate-storage-exact-text ===
+
+=== AC rate-storage-reload-unchanged ===
+Intent: Storing the same entries twice leaves exactly the same rows, so a reload is idempotent.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.rates import store_history
+
+date = "2999-08-10"
+entries = [(date, "ZZP", "2.5"), (date, "ZZQ", "3.75")]
+
+with db_session() as db:
+    store_history(db, entries)
+    first = [(r.date, r.currency, r.rate) for r in db.rates.list_by_date(date=date)]
+    total_before = len(db.rates.list_all())
+    store_history(db, entries)
+    second = [(r.date, r.currency, r.rate) for r in db.rates.list_by_date(date=date)]
+    total_after = len(db.rates.list_all())
+    assert first == second
+    assert total_after == total_before
+    assert len(second) == len(entries)
+=== END AC rate-storage-reload-unchanged ===
+
+=== AC rate-storage-replace-changed ===
+Intent: A changed value for an existing date and currency replaces the stored value, and other currencies on that date are untouched.
+Requires: executable=python3; scope=test
+
+from persistence.testing import db_session
+from fxrates_app.rates import store_history
+
+date = "2999-08-20"
+old = "5.5"
+new = "5.6001"
+other = "9.9"
+
+with db_session() as db:
+    store_history(db, [(date, "ZZP", old), (date, "ZZQ", other)])
+    store_history(db, [(date, "ZZP", new)])
+    got = {r.currency: r.rate for r in db.rates.list_by_date(date=date)}
+    assert got == {"ZZP": new, "ZZQ": other}
+=== END AC rate-storage-replace-changed ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- A rate is never stored as a floating point value and never reformatted.
+- Writes go only through `db.rates.replace_rate`; no SQL and no driver import in this module.
+- Nothing is written for an `N/A` value.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-LoadCommand.md ===
+# FEATURE: Load Command
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Implement `fxrates load <csv>` to validate and store an ECB history file and report the stored counts. |
+| Depends On | FEATURE-CliEntry.md, FEATURE-Init.md, FEATURE-RateStorage.md, FEATURE-EcbParser.md |
+| Provides | fxrates load |
+| Consumes | ecb.parse_history, rates.store_history, persistence.open_database, cli.main |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`fxrates load <csv>` reads an ECB history file, validates the whole file, and stores it in one pass. The shared pipeline is `fxrates_app/loading.py: load_csv_text(text) -> (dates, rates)`. It opens the store with `open_database(database_dsn())`, calls `ecb.parse_history`, then `rates.store_history`, and closes the database. It raises `RejectedFile` for an invalid file. `fxrates fetch` reuses it. The command registers itself in the CLI registry from `cli-entry`.
+
+## Behavior
+
+- Success: stdout is the line `dates,rates` followed by the line `<dates>,<rates>`, and the exit status is 0. The counts are those returned by `store_history`.
+- A file with a valid header and no data rows prints `0,0` and exits 0.
+- A rejected file (wrong field count, invalid or repeated date, invalid value) exits 3, prints nothing to stdout, writes one diagnostic line to stderr, and stores nothing.
+- A wrong argument count is a usage error and exits 2.
+
+## Database Interface
+
+- None — persistence is owned by FEATURE-RateStorage.md.
+
+## Programmatic Acceptance
+
+=== AC load-valid-file ===
+Intent: Loading a valid file prints the header line and the counts derived from the fixture, stores every non-N/A rate as published text, and stores nothing for N/A.
+Requires: executable=python3; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+rows = {
+    "2999-09-02": ["1.5", "N/A"],
+    "2999-09-01": ["1.25", "160.0"],
+}
+currencies = ["ZZU", "ZZV"]
+
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "hist.csv")
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Date"] + currencies + [""])
+        for dt, vals in rows.items():
+            w.writerow([dt] + vals + [""])
+    code, out, err = cli_runner("load", p)
+    assert code == 0
+
+stored = {
+    dt: {c: v for c, v in zip(currencies, vals) if v != "N/A"}
+    for dt, vals in rows.items()
+}
+n_dates = len([dt for dt, m in stored.items() if m])
+n_rates = sum(len(m) for m in stored.values())
+lines = out.splitlines()
+assert lines[0] == "dates,rates"
+assert lines[1] == f"{n_dates},{n_rates}"
+assert len(lines) == 2
+
+with db_session() as db:
+    for dt, expected in stored.items():
+        got = {r.currency: r.rate for r in db.rates.list_by_date(date=dt)}
+        assert got == expected
+=== END AC load-valid-file ===
+
+=== AC load-twice-unchanged ===
+Intent: Loading the same file twice reports the same counts both times and leaves the stored rows unchanged.
+Requires: executable=python3; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+dt = "2999-09-05"
+vals = {"ZZU": "3.5", "ZZV": "4.25"}
+
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "hist.csv")
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Date"] + list(vals) + [""])
+        w.writerow([dt] + list(vals.values()) + [""])
+    code1, out1, err1 = cli_runner("load", p)
+    assert code1 == 0
+    with db_session() as db:
+        before = [(r.currency, r.rate) for r in db.rates.list_by_date(date=dt)]
+        total_before = len(db.rates.list_all())
+    code2, out2, err2 = cli_runner("load", p)
+    assert code2 == 0
+    assert out1 == out2
+    with db_session() as db:
+        after = [(r.currency, r.rate) for r in db.rates.list_by_date(date=dt)]
+        total_after = len(db.rates.list_all())
+    assert before == after
+    assert total_before == total_after
+    assert dict(after) == vals
+=== END AC load-twice-unchanged ===
+
+=== AC load-header-only ===
+Intent: A file with a valid header and no data rows loads successfully and reports zero dates and zero rates.
+Requires: executable=python3; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "hist.csv")
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Date", "ZZU", ""])
+    code, out, err = cli_runner("load", p)
+    assert code == 0
+
+lines = out.splitlines()
+assert lines[0] == "dates,rates"
+assert lines[1] == f"{0},{0}"
+assert len(lines) == 2
+=== END AC load-header-only ===
+
+=== AC load-rejected-file ===
+Intent: A file with a valid first row and an invalid rate on a later row exits 3, prints nothing to stdout, and stores nothing, including the valid first row.
+Requires: executable=python3; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+good_date = "2999-09-12"
+bad_date = "2999-09-11"
+
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "hist.csv")
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Date", "ZZU", ""])
+        w.writerow([good_date, "1.5", ""])
+        w.writerow([bad_date, "1.0x", ""])
+    code, out, err = cli_runner("load", p)
+    assert code == 3
+    assert out == ""
+
+with db_session() as db:
+    assert db.rates.list_by_date(date=good_date) == []
+    assert db.rates.list_by_date(date=bad_date) == []
+=== END AC load-rejected-file ===
+
+=== AC load-repeated-date-rejected ===
+Intent: A file that repeats a date is rejected with exit 3 and stores nothing.
+Requires: executable=python3; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+dt = "2999-09-15"
+
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "hist.csv")
+    with open(p, "w", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Date", "ZZU", ""])
+        w.writerow([dt, "1.5", ""])
+        w.writerow([dt, "1.6", ""])
+    code, out, err = cli_runner("load", p)
+    assert code == 3
+    assert out == ""
+
+with db_session() as db:
+    assert db.rates.list_by_date(date=dt) == []
+=== END AC load-repeated-date-rejected ===
+
+=== AC load-usage-error ===
+Intent: Running load with no file argument is a usage error that exits 2 with nothing on stdout.
+Requires: executable=python3; scope=test
+
+from cli.testing import cli_runner
+
+code, out, err = cli_runner("load")
+assert code == 2
+assert out == ""
+=== END AC load-usage-error ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- A rejected file changes nothing: the whole file is validated before the first write.
+- A failing command writes nothing to stdout and one diagnostic line to stderr.
+- The command opens the store without initializing it.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-LoadUnreadable.md ===
+# FEATURE: Load Unreadable File
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Report an unreadable, missing, or non-decodable load file as an operational failure with exit status 1. |
+| Depends On | FEATURE-LoadCommand.md |
+| Provides | fxrates load read failure |
+| Consumes | fxrates load |
+
+## Questions
+
+- None.
+
+## Purpose
+
+When `fxrates load` cannot read its file, the failure is operational (exit 1), not a validation rejection (exit 3). Any `OSError` raised while opening or reading the path, and any `UnicodeDecodeError` while decoding it, exits 1. Stdout stays empty, one diagnostic line goes to stderr, and nothing is stored. The read happens before any database open or write.
+
+## Programmatic Acceptance
+
+=== AC load-missing-file ===
+Intent: A path that does not exist exits 1 with nothing on stdout and stores nothing new.
+Requires: executable=python3; scope=test
+
+import os
+import tempfile
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+with db_session() as db:
+    before = [(r.date, r.currency, r.rate) for r in db.rates.list_all()]
+
+with tempfile.TemporaryDirectory() as d:
+    missing = os.path.join(d, "no-such-file.csv")
+    code, out, err = cli_runner("load", missing)
+    assert code == 1
+    assert out == ""
+
+with db_session() as db:
+    after = [(r.date, r.currency, r.rate) for r in db.rates.list_all()]
+assert before == after
+=== END AC load-missing-file ===
+
+=== AC load-directory-path ===
+Intent: A path naming a directory cannot be read and exits 1 with nothing on stdout.
+Requires: executable=python3; scope=test
+
+import tempfile
+from cli.testing import cli_runner
+
+with tempfile.TemporaryDirectory() as d:
+    code, out, err = cli_runner("load", d)
+    assert code == 1
+    assert out == ""
+=== END AC load-directory-path ===
+
+=== AC load-undecodable-file ===
+Intent: A file whose bytes are not valid text exits 1, not 3, with nothing on stdout.
+Requires: executable=python3; scope=test
+
+import os
+import tempfile
+from cli.testing import cli_runner
+
+with tempfile.TemporaryDirectory() as d:
+    p = os.path.join(d, "binary.csv")
+    with open(p, "wb") as f:
+        f.write(b"\xff\xfe\x00\xff")
+    code, out, err = cli_runner("load", p)
+    assert code == 1
+    assert out == ""
+=== END AC load-undecodable-file ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Exit 1 is for read failures only; exit 3 is reserved for validation rejection.
+- No rate is stored when the file cannot be read.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Fetch.md ===
+# FEATURE: Fetch
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Implement `fxrates fetch` to download the ECB history archive, extract the CSV, and load it as `load` does. |
+| Depends On | FEATURE-LoadCommand.md |
+| Provides | fxrates fetch, fetch.download_archive |
+| Consumes | fxrates load |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`fxrates_app/fetch.py` defines `download_archive() -> bytes`, the only code that touches the network. It fetches `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip` with standard-library `urllib` and a finite 60 second timeout. The `fetch` command calls it through the module attribute (`fetch.download_archive()`), so tests can replace it. It then reads `eurofxref-hist.csv` from the archive in memory with `zipfile`, decodes it, and passes the text to the shared pipeline `fxrates_app.loading.load_csv_text`. Stdout and exit statuses match `load`: `dates,rates` then `<dates>,<rates>` and exit 0; a rejected CSV exits 3. The command takes no arguments, so extra arguments are a usage error (exit 2).
+
+## Programmatic Acceptance
+
+=== AC fetch-success-stubbed ===
+Intent: With the download replaced by a stub returning an in-memory zip, fetch loads the CSV, prints the counts derived from the fixture, and stores the rates as published text. No network is used.
+Requires: executable=python3; scope=test
+
+import csv
+import io
+import zipfile
+from unittest import mock
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+rows = {
+    "2999-07-02": ["2.5", "N/A"],
+    "2999-07-01": ["1.10", "7.0"],
+}
+currencies = ["ZZF", "ZZG"]
+
+buf = io.StringIO()
+w = csv.writer(buf, lineterminator="\n")
+w.writerow(["Date"] + currencies + [""])
+for dt, vals in rows.items():
+    w.writerow([dt] + vals + [""])
+zbuf = io.BytesIO()
+with zipfile.ZipFile(zbuf, "w") as z:
+    z.writestr("eurofxref-hist.csv", buf.getvalue())
+payload = zbuf.getvalue()
+
+with mock.patch("fxrates_app.fetch.download_archive", return_value=payload):
+    code, out, err = cli_runner("fetch")
+assert code == 0
+
+stored = {
+    dt: {c: v for c, v in zip(currencies, vals) if v != "N/A"}
+    for dt, vals in rows.items()
+}
+n_dates = len([dt for dt, m in stored.items() if m])
+n_rates = sum(len(m) for m in stored.values())
+lines = out.splitlines()
+assert lines[0] == "dates,rates"
+assert lines[1] == f"{n_dates},{n_rates}"
+
+with db_session() as db:
+    for dt, expected in stored.items():
+        got = {r.currency: r.rate for r in db.rates.list_by_date(date=dt)}
+        assert got == expected
+=== END AC fetch-success-stubbed ===
+
+=== AC fetch-calls-download-once ===
+Intent: Fetch calls the replaceable download function exactly once and performs no other download.
+Requires: executable=python3; scope=test
+
+import csv
+import io
+import zipfile
+from unittest import mock
+from cli.testing import cli_runner
+
+buf = io.StringIO()
+w = csv.writer(buf, lineterminator="\n")
+w.writerow(["Date", "ZZF", ""])
+zbuf = io.BytesIO()
+with zipfile.ZipFile(zbuf, "w") as z:
+    z.writestr("eurofxref-hist.csv", buf.getvalue())
+
+with mock.patch("fxrates_app.fetch.download_archive", return_value=zbuf.getvalue()) as stub:
+    code, out, err = cli_runner("fetch")
+assert code == 0
+assert stub.call_count == 1
+lines = out.splitlines()
+assert lines[0] == "dates,rates"
+assert lines[1] == f"{0},{0}"
+=== END AC fetch-calls-download-once ===
+
+=== AC fetch-usage-error ===
+Intent: Fetch takes no arguments, so an extra argument is a usage error that exits 2 with nothing on stdout, without calling the download.
+Requires: executable=python3; scope=test
+
+from unittest import mock
+from cli.testing import cli_runner
+
+with mock.patch("fxrates_app.fetch.download_archive") as stub:
+    code, out, err = cli_runner("fetch", "unexpected")
+assert code == 2
+assert out == ""
+assert stub.call_count == 0
+=== END AC fetch-usage-error ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- No test or acceptance criterion opens a network connection; the download is always stubbed.
+- `download_archive` is the only code that touches the network.
+- Fetch loads through the same validation pipeline as `load`.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-FetchFailure.md ===
+# FEATURE: Fetch Failure
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | A failed or unusable download makes `fxrates fetch` exit 1 and leave every stored rate unchanged. |
+| Depends On | FEATURE-Fetch.md |
+| Provides | fxrates fetch failure handling |
+| Consumes | fetch.download_archive |
+
+## Questions
+
+- None.
+
+## Purpose
+
+If `fetch.download_archive` raises any exception, or the bytes are not a valid zip archive, or the archive lacks `eurofxref-hist.csv`, or the member cannot be decoded, `fxrates fetch` exits 1, prints nothing to stdout, and writes one diagnostic line to stderr. No write happens in these cases. An archive whose CSV is invalid is a rejected file and exits 3, as `load` does, with nothing stored.
+
+## Programmatic Acceptance
+
+=== AC fetch-download-raises ===
+Intent: When the download raises, fetch exits 1, prints nothing to stdout, and every stored rate is unchanged.
+Requires: executable=python3; scope=test
+
+from unittest import mock
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+with db_session() as db:
+    db.rates.replace_rate(date="2999-06-01", currency="ZZH", rate="4.40")
+    before = [(r.date, r.currency, r.rate) for r in db.rates.list_all()]
+
+with mock.patch("fxrates_app.fetch.download_archive", side_effect=OSError("offline")):
+    code, out, err = cli_runner("fetch")
+assert code == 1
+assert out == ""
+
+with db_session() as db:
+    after = [(r.date, r.currency, r.rate) for r in db.rates.list_all()]
+assert before == after
+=== END AC fetch-download-raises ===
+
+=== AC fetch-bad-archive ===
+Intent: Bytes that are not a zip archive make fetch exit 1 with nothing on stdout.
+Requires: executable=python3; scope=test
+
+from unittest import mock
+from cli.testing import cli_runner
+
+with mock.patch("fxrates_app.fetch.download_archive", return_value=b"this is not a zip"):
+    code, out, err = cli_runner("fetch")
+assert code == 1
+assert out == ""
+=== END AC fetch-bad-archive ===
+
+=== AC fetch-missing-member ===
+Intent: A valid zip that lacks eurofxref-hist.csv makes fetch exit 1, and nothing is stored from the other member.
+Requires: executable=python3; scope=test
+
+import io
+import zipfile
+from unittest import mock
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+date = "2999-06-05"
+zbuf = io.BytesIO()
+with zipfile.ZipFile(zbuf, "w") as z:
+    z.writestr("other.csv", f"Date,ZZH,\n{date},1.5,\n")
+
+with mock.patch("fxrates_app.fetch.download_archive", return_value=zbuf.getvalue()):
+    code, out, err = cli_runner("fetch")
+assert code == 1
+assert out == ""
+
+with db_session() as db:
+    assert db.rates.list_by_date(date=date) == []
+=== END AC fetch-missing-member ===
+
+=== AC fetch-invalid-csv-rejected ===
+Intent: An archive whose CSV has an invalid rate is a rejected file: exit 3, nothing on stdout, and the valid first row is not stored.
+Requires: executable=python3; scope=test
+
+import csv
+import io
+import zipfile
+from unittest import mock
+from cli.testing import cli_runner
+from persistence.testing import db_session
+
+good_date = "2999-06-12"
+bad_date = "2999-06-11"
+buf = io.StringIO()
+w = csv.writer(buf, lineterminator="\n")
+w.writerow(["Date", "ZZH", ""])
+w.writerow([good_date, "1.5", ""])
+w.writerow([bad_date, "1.0x", ""])
+zbuf = io.BytesIO()
+with zipfile.ZipFile(zbuf, "w") as z:
+    z.writestr("eurofxref-hist.csv", buf.getvalue())
+
+with mock.patch("fxrates_app.fetch.download_archive", return_value=zbuf.getvalue()):
+    code, out, err = cli_runner("fetch")
+assert code == 3
+assert out == ""
+
+with db_session() as db:
+    assert db.rates.list_by_date(date=good_date) == []
+    assert db.rates.list_by_date(date=bad_date) == []
+=== END AC fetch-invalid-csv-rejected ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Every failure test stubs the download; none opens a network connection.
+- A failed fetch writes nothing to stdout and leaves all stored rates unchanged.
+=== END ARTIFACT ===

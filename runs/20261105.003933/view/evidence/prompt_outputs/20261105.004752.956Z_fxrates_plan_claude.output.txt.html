@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.004752.956Z_fxrates_plan_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.004752.956Z_fxrates_plan_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.004752.956Z_fxrates_plan_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>=== BEGIN ARTIFACT FEATURE-Health.md ===
+# FEATURE: Health
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Answer the liveness check GET /health without touching the database. |
+| Depends On | FEATURE-WebServer.md |
+| Provides | GET /health |
+| Consumes | app_server.create_app |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`GET /health` tells a caller that the service is up. The harness polls it to learn when `fxrates serve` is ready.
+
+## Behavior
+
+- `GET /health` returns status 200 with the JSON body `{&quot;status&quot;: &quot;ok&quot;}`.
+- The handler never opens the database. It answers even when the selected store is missing.
+
+## Database Interface
+
+- None — persistence is owned by DATABASE.md.
+
+## Programmatic Acceptance
+
+=== AC health-ok ===
+Intent: GET /health answers 200 with a JSON body whose status is ok, read back as parsed JSON.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+response = client.get(&quot;/health&quot;)
+assert response.status_code == 200
+body = response.json()
+assert body == {&quot;status&quot;: &quot;ok&quot;}
+=== END AC health-ok ===
+
+=== AC health-no-database ===
+Intent: Health does not open the store, so it answers 200 even when DATABASE_URL names a database that does not exist.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from drydock_acceptance import database_environment
+from app_server.testing import web_client
+
+with database_environment(url=&quot;missing/app.db&quot;) as root:
+    client = web_client()
+    response = client.get(&quot;/health&quot;)
+    assert response.status_code == 200
+    assert response.json() == {&quot;status&quot;: &quot;ok&quot;}
+    assert not (root / &quot;missing&quot;).exists()
+=== END AC health-no-database ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- The health handler must not read or write the database.
+- The health response body contains only the `status` key.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-ServeCommand.md ===
+# FEATURE: Serve Command
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Run the HTTP API in the foreground on 127.0.0.1 with uvicorn and stop cleanly on SIGTERM. |
+| Depends On | FEATURE-CliEntry.md, FEATURE-WebServer.md, FEATURE-Health.md, FEATURE-Init.md |
+| Provides | fxrates serve |
+| Consumes | app_server.create_app, GET /health, cli.main, fxrates_app.config.database_dsn |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`fxrates serve [--port &lt;n&gt;]` starts the JSON API. The supplied grader starts it on a free port and waits for `GET /health`.
+
+## Behavior
+
+- Serves `app_server.main:app` with uvicorn on `127.0.0.1:&lt;n&gt;`, default port 8000, in the foreground.
+- Prints nothing to standard output.
+- SIGTERM stops the server cleanly with exit 0.
+- A `--port` value that is not an integer is a usage error and exits 2.
+- Before binding, the command checks that the selected store (from `database_dsn()`) exists and has the `rates` table, using read-only access. If the file is missing or the table is absent, it exits 1, writes one diagnostic line to standard error, and creates no database file or directory.
+- Ordinary opening never initializes a store.
+
+## Database Interface
+
+- None — persistence is owned by DATABASE.md.
+
+## Programmatic Acceptance
+
+=== AC serve-health-and-sigterm ===
+Intent: With an initialized scratch store, serve answers GET /health with 200 and status ok within a fixed deadline, and stops with exit 0 after SIGTERM.
+Requires: executable=python3; scope=test
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+import json
+from drydock_acceptance import database_environment
+
+fxrates = os.path.abspath(&quot;fxrates&quot;)
+
+with database_environment(url=&quot;serve.db&quot;) as root:
+    env = dict(os.environ)
+    init = subprocess.run([fxrates, &quot;init&quot;], capture_output=True, text=True, env=env, cwd=str(root))
+    print(init.stdout)
+    print(init.stderr, file=sys.stderr)
+    assert init.returncode == 0
+
+    sock = socket.socket()
+    sock.bind((&quot;127.0.0.1&quot;, 0))
+    port = sock.getsockname()[1]
+    sock.close()
+
+    proc = subprocess.Popen(
+        [fxrates, &quot;serve&quot;, &quot;--port&quot;, str(port)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, cwd=str(root),
+    )
+    status = None
+    body = None
+    try:
+        deadline = time.time() + 30
+        while time.time() &lt; deadline:
+            if proc.poll() is not None:
+                break
+            try:
+                with urllib.request.urlopen(f&quot;http://127.0.0.1:{port}/health&quot;, timeout=2) as r:
+                    status = r.status
+                    body = json.loads(r.read())
+                break
+            except Exception:
+                time.sleep(0.5)
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+        try:
+            out, err = proc.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, err = proc.communicate()
+            raise
+        print(err.decode(&quot;utf-8&quot;, &quot;replace&quot;), file=sys.stderr)
+    assert status == 200
+    assert body == {&quot;status&quot;: &quot;ok&quot;}
+    assert proc.returncode == 0
+    assert out == b&quot;&quot;
+=== END AC serve-health-and-sigterm ===
+
+=== AC serve-missing-store ===
+Intent: Serve against a store file that does not exist exits 1, prints nothing on standard output, and creates no database file or directory.
+Requires: executable=python3; scope=test
+
+import os
+import subprocess
+import sys
+from drydock_acceptance import database_environment
+
+fxrates = os.path.abspath(&quot;fxrates&quot;)
+
+with database_environment(url=&quot;missing/app.db&quot;) as root:
+    result = subprocess.run(
+        [fxrates, &quot;serve&quot;, &quot;--port&quot;, &quot;0&quot;],
+        capture_output=True, text=True, env=dict(os.environ), cwd=str(root), timeout=60,
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 1
+    assert result.stdout == &quot;&quot;
+    assert not (root / &quot;missing&quot;).exists()
+    assert list(root.iterdir()) == []
+=== END AC serve-missing-store ===
+
+=== AC serve-uninitialized-store ===
+Intent: Serve against an existing but empty database file with no rates table exits 1 and leaves the file empty.
+Requires: executable=python3; scope=test
+
+import os
+import subprocess
+import sys
+from drydock_acceptance import database_environment
+
+fxrates = os.path.abspath(&quot;fxrates&quot;)
+
+with database_environment(url=&quot;empty.db&quot;) as root:
+    store = root / &quot;empty.db&quot;
+    store.write_bytes(b&quot;&quot;)
+    result = subprocess.run(
+        [fxrates, &quot;serve&quot;, &quot;--port&quot;, &quot;0&quot;],
+        capture_output=True, text=True, env=dict(os.environ), cwd=str(root), timeout=60,
+    )
+    print(result.stdout)
+    print(result.stderr, file=sys.stderr)
+    assert result.returncode == 1
+    assert result.stdout == &quot;&quot;
+    assert store.stat().st_size == 0
+=== END AC serve-uninitialized-store ===
+
+=== AC serve-port-usage ===
+Intent: A --port value that is not an integer is a usage error with exit 2 and nothing on standard output.
+Requires: executable=python3; scope=test
+
+from cli.testing import cli_runner
+
+code, out, err = cli_runner(&quot;serve&quot;, &quot;--port&quot;, &quot;notaport&quot;)
+assert code == 2
+assert out == &quot;&quot;
+=== END AC serve-port-usage ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Serve never creates, initializes, or writes a database.
+- Serve binds only to 127.0.0.1.
+- Serve writes nothing to standard output.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Stats.md ===
+# FEATURE: Stats
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Report counts and first and last publication dates at GET /stats. |
+| Depends On | FEATURE-WebServer.md, DATABASE.md |
+| Provides | GET /stats |
+| Consumes | rates.list_all, app_server.create_app |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`GET /stats` summarizes the store so a caller can see how many dates and rates are held and the range they cover.
+
+## Behavior
+
+- Returns 200 with `{&quot;dates&quot;: &lt;n&gt;, &quot;rates&quot;: &lt;n&gt;, &quot;first&quot;: &lt;date&gt;, &quot;last&quot;: &lt;date&gt;}`.
+- `rates` is the number of stored rows. `dates` is the number of distinct dates. `first` and `last` are the smallest and largest stored dates.
+- With no rows, `dates` and `rates` are 0 and `first` and `last` are `null`.
+- All values are computed per request from rows read with `db.rates.list_all()`. Nothing is cached.
+
+## Database Interface
+
+- `FEATURE-RATE-002` — read: list every stored rate - supplies: — - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC stats-counts-delta ===
+Intent: After seeding two new dates with three rates, GET /stats grows by exactly two dates and three rates, and first and last bound the seeded dates; counts are compared against a read taken before setup.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+seeded = [
+    (&quot;2999-09-01&quot;, &quot;ZZA&quot;, &quot;1.5&quot;),
+    (&quot;2999-09-01&quot;, &quot;ZZB&quot;, &quot;2.5&quot;),
+    (&quot;2999-09-02&quot;, &quot;ZZA&quot;, &quot;1.75&quot;),
+]
+
+client = web_client()
+with db_session() as db:
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    before = response.json()
+
+    for d, c, r in seeded:
+        db.rates.replace_rate(date=d, currency=c, rate=r)
+
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    after = response.json()
+
+    seeded_dates = {d for d, _, _ in seeded}
+    assert after[&quot;dates&quot;] == before[&quot;dates&quot;] + len(seeded_dates)
+    assert after[&quot;rates&quot;] == before[&quot;rates&quot;] + len(seeded)
+    assert after[&quot;first&quot;] &lt;= min(seeded_dates)
+    assert after[&quot;last&quot;] &gt;= max(seeded_dates)
+    assert after[&quot;last&quot;] == max(seeded_dates)
+=== END AC stats-counts-delta ===
+
+=== AC stats-matches-repository ===
+Intent: The stats values equal the figures derived from every row the repository lists, so they come from the store and not from constants.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+def field(row, name):
+    return row[name] if isinstance(row, dict) else getattr(row, name)
+
+client = web_client()
+with db_session() as db:
+    db.rates.replace_rate(date=&quot;2999-08-01&quot;, currency=&quot;ZZC&quot;, rate=&quot;3.25&quot;)
+    rows = db.rates.list_all()
+    dates = sorted({field(r, &quot;date&quot;) for r in rows})
+
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;rates&quot;] == len(rows)
+    assert body[&quot;dates&quot;] == len(dates)
+    assert body[&quot;first&quot;] == dates[0]
+    assert body[&quot;last&quot;] == dates[-1]
+=== END AC stats-matches-repository ===
+
+=== AC stats-empty-store ===
+Intent: On an initialized store holding no rates, stats reports zero counts and null first and last dates.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from drydock_acceptance import database_environment
+from persistence import initialize_database
+from fxrates_app.config import database_dsn
+from app_server.testing import web_client
+
+with database_environment(url=&quot;empty.db&quot;) as root:
+    db = initialize_database(database_dsn())
+    db.close()
+    client = web_client()
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;dates&quot;] == 0
+    assert body[&quot;rates&quot;] == 0
+    assert body[&quot;first&quot;] is None
+    assert body[&quot;last&quot;] is None
+=== END AC stats-empty-store ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Stats values come from repository reads on every request and are never cached or hardcoded.
+- Stats never writes to the store.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-Currencies.md ===
+# FEATURE: Currencies
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | List every currency with at least one stored rate at GET /currencies. |
+| Depends On | FEATURE-WebServer.md, DATABASE.md |
+| Provides | GET /currencies |
+| Consumes | rates.list_all, app_server.create_app |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`GET /currencies` tells a caller which currencies the store can answer for.
+
+## Behavior
+
+- Returns 200 with `{&quot;base&quot;: &quot;EUR&quot;, &quot;currencies&quot;: [&lt;code&gt;, ...]}`.
+- The list holds each currency with at least one stored rate, once, in ascending order.
+- EUR appears only if it has a stored rate. A currency with only `N/A` values is never stored, so it is absent.
+- The list is computed per request from `db.rates.list_all()`.
+
+## Database Interface
+
+- `FEATURE-RATE-002` — read: list every stored rate - supplies: — - returns: `currency`
+
+## Programmatic Acceptance
+
+=== AC currencies-lists-seeded ===
+Intent: Seeded currencies appear in the response exactly once and the whole list is ascending and duplicate free, with base EUR.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+seeded = [
+    (&quot;2999-07-01&quot;, &quot;ZZB&quot;, &quot;2.5&quot;),
+    (&quot;2999-07-01&quot;, &quot;ZZA&quot;, &quot;1.5&quot;),
+    (&quot;2999-07-02&quot;, &quot;ZZA&quot;, &quot;1.6&quot;),
+]
+
+client = web_client()
+with db_session() as db:
+    for d, c, r in seeded:
+        db.rates.replace_rate(date=d, currency=c, rate=r)
+
+    response = client.get(&quot;/currencies&quot;)
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;base&quot;] == &quot;EUR&quot;
+    codes = body[&quot;currencies&quot;]
+    assert codes == sorted(set(codes))
+    for _, c, _ in seeded:
+        assert codes.count(c) == 1
+=== END AC currencies-lists-seeded ===
+
+=== AC currencies-matches-repository ===
+Intent: The listed currencies equal the sorted distinct currencies derived from every stored row, so the list comes from the store.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+def field(row, name):
+    return row[name] if isinstance(row, dict) else getattr(row, name)
+
+client = web_client()
+with db_session() as db:
+    db.rates.replace_rate(date=&quot;2999-06-01&quot;, currency=&quot;ZZD&quot;, rate=&quot;4.5&quot;)
+    expected = sorted({field(r, &quot;currency&quot;) for r in db.rates.list_all()})
+
+    response = client.get(&quot;/currencies&quot;)
+    assert response.status_code == 200
+    assert response.json()[&quot;currencies&quot;] == expected
+=== END AC currencies-matches-repository ===
+
+=== AC currencies-empty-store ===
+Intent: On an initialized store with no rates the currency list is empty and the base is still EUR.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from drydock_acceptance import database_environment
+from persistence import initialize_database
+from fxrates_app.config import database_dsn
+from app_server.testing import web_client
+
+with database_environment(url=&quot;empty.db&quot;) as root:
+    db = initialize_database(database_dsn())
+    db.close()
+    client = web_client()
+    response = client.get(&quot;/currencies&quot;)
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;base&quot;] == &quot;EUR&quot;
+    assert body[&quot;currencies&quot;] == []
+=== END AC currencies-empty-store ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- EUR is never added to the list unless it has a stored rate.
+- The currency list is derived from stored rows on every request and is never hardcoded.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-LoadVisibility.md ===
+# FEATURE: Load Visibility
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | A load that completes while the server runs is visible to the next HTTP request. |
+| Depends On | FEATURE-ServeCommand.md, FEATURE-LoadCommand.md, FEATURE-Stats.md |
+| Consumes | fxrates load, GET /stats, fxrates serve |
+
+## Questions
+
+- None.
+
+## Purpose
+
+The service reads the store afresh on each request, so rates loaded with `fxrates load` while `fxrates serve` is running appear without a restart.
+
+## Behavior
+
+- Request handling holds no cache of rows, counts, or connections between requests.
+- Each request opens its own view of the store through the persistence library, so a committed load is seen by the next request.
+- Re-loading the same file leaves what the API reports unchanged.
+
+## Database Interface
+
+- None — persistence is owned by DATABASE.md.
+
+## Programmatic Acceptance
+
+=== AC visibility-load-then-stats ===
+Intent: Stats read before a load and after it differ by exactly the dates and rates in the loaded file, and loading the same file again changes nothing.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+from app_server.testing import web_client
+
+codes = [&quot;ZZX&quot;, &quot;ZZY&quot;]
+rows = [
+    (&quot;2998-05-02&quot;, [&quot;1.25&quot;, &quot;2.5&quot;]),
+    (&quot;2998-05-01&quot;, [&quot;1.5&quot;, &quot;N/A&quot;]),
+]
+stored = sum(1 for _, values in rows for v in values if v != &quot;N/A&quot;)
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, &quot;visibility.csv&quot;)
+    with open(path, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as handle:
+        writer = csv.writer(handle, lineterminator=&quot;\n&quot;)
+        writer.writerow([&quot;Date&quot;] + codes + [&quot;&quot;])
+        for d, values in rows:
+            writer.writerow([d] + values + [&quot;&quot;])
+
+    client = web_client()
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    before = response.json()
+
+    code, out, err = cli_runner(&quot;load&quot;, path)
+    assert code == 0
+    parsed = list(csv.reader(out.splitlines()))
+    assert parsed[0] == [&quot;dates&quot;, &quot;rates&quot;]
+    assert parsed[1] == [str(len(rows)), str(stored)]
+
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    after = response.json()
+    assert after[&quot;dates&quot;] == before[&quot;dates&quot;] + len(rows)
+    assert after[&quot;rates&quot;] == before[&quot;rates&quot;] + stored
+    assert after[&quot;last&quot;] &gt;= max(d for d, _ in rows)
+
+    code, out, err = cli_runner(&quot;load&quot;, path)
+    assert code == 0
+
+    response = client.get(&quot;/stats&quot;)
+    assert response.status_code == 200
+    assert response.json() == after
+=== END AC visibility-load-then-stats ===
+
+=== AC visibility-load-then-currencies ===
+Intent: A currency introduced by a load shows up in the very next GET /currencies, and was absent before the load.
+Requires: executable=python3; scope=test
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+import csv
+import os
+import tempfile
+from cli.testing import cli_runner
+from app_server.testing import web_client
+
+currency = &quot;ZZQ&quot;
+date = &quot;2998-04-01&quot;
+rate = &quot;3.125&quot;
+
+with tempfile.TemporaryDirectory() as tmp:
+    path = os.path.join(tmp, &quot;one.csv&quot;)
+    with open(path, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as handle:
+        writer = csv.writer(handle, lineterminator=&quot;\n&quot;)
+        writer.writerow([&quot;Date&quot;, currency, &quot;&quot;])
+        writer.writerow([date, rate, &quot;&quot;])
+
+    client = web_client()
+    response = client.get(&quot;/currencies&quot;)
+    assert response.status_code == 200
+    assert currency not in response.json()[&quot;currencies&quot;]
+
+    code, out, err = cli_runner(&quot;load&quot;, path)
+    assert code == 0
+
+    response = client.get(&quot;/currencies&quot;)
+    assert response.status_code == 200
+    assert currency in response.json()[&quot;currencies&quot;]
+=== END AC visibility-load-then-currencies ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- No module-level or process-level cache of rows or counts may sit between a request and the store.
+- A rejected load changes nothing that the API reports.
+=== END ARTIFACT ===</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-EffectiveDate.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-EffectiveDate.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-EffectiveDate.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: e805b1b4-91c6-4bd3-b39e-bd34a7bd179d drydock_core_id: e805b1b4-91c6-4bd3-b39e-bd34a7bd179d</p>
+<hr>
+<h1>FEATURE: Effective Date</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Resolve a requested date to the latest publication date on or before it, computed from rows read through the repository.</td></tr><tr><td>Depends On</td><td>FEATURE-WebServer.md, DATABASE.md</td></tr><tr><td>Provides</td><td>rates.effective_date</td></tr><tr><td>Consumes</td><td>rates.list_all, rates.list_by_date</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>The ECB publishes on working days only. A request for date <code>D</code> uses the latest stored publication date on or before <code>D</code>. This feature provides the one function every date-based route and the conversion logic share, so the rule exists in one place.</p>
+<h2>Interface</h2>
+<ul><li>Module: <code>fxrates_app/effective.py</code>.</li><li><code>effective_date(db, requested)</code> returns the latest stored publication date that is less than or equal to <code>requested</code>, as an ISO <code>YYYY-MM-DD</code> string, or <code>None</code> when no such date exists.</li><li><code>effective_date(db, None)</code> applies no upper bound and returns the latest stored publication date, or <code>None</code> when the store is empty.</li><li>ISO dates compare correctly as strings. The caller maps <code>None</code> to HTTP 404.</li></ul>
+<h2>Behavior</h2>
+<ul><li>Dates come from rows read through <code>db.rates.list_all()</code>. No other store access is used, and no SQL is written.</li><li>Nothing is cached between calls. A rate loaded after one call is visible to the next.</li><li>The function performs no validation of <code>requested</code>. Route-level validators own the 422 rule.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-002</code> — read: list every stored rate - supplies: — - returns: <code>id</code>, <code>date</code>, <code>currency</code>, <code>rate</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC effective-date-on-or-before ===<br>Intent: A requested date resolves to the latest stored publication on or before it; the fixture has a gap between two publications so a weekend-style request falls back, an exact hit returns itself, and a later request returns the newest.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.effective import effective_date</p>
+<p>first = &quot;2998-06-03&quot; second = &quot;2998-06-05&quot; in_gap = &quot;2998-06-04&quot; after_all = &quot;2998-06-30&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=first, currency=&quot;ZZA&quot;, rate=&quot;1.5&quot;) db.rates.replace_rate(date=second, currency=&quot;ZZA&quot;, rate=&quot;1.6&quot;)</p>
+<p>assert effective_date(db, first) == first assert effective_date(db, in_gap) == first assert effective_date(db, second) == second assert effective_date(db, after_all) == second === END AC effective-date-on-or-before ===</p>
+<p>=== AC effective-date-none-before ===<br>Intent: A requested date earlier than every stored publication resolves to None, which callers map to 404.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.effective import effective_date</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2998-06-03&quot;, currency=&quot;ZZA&quot;, rate=&quot;1.5&quot;) assert effective_date(db, &quot;1900-01-01&quot;) is None === END AC effective-date-none-before ===</p>
+<p>=== AC effective-date-latest ===<br>Intent: With no upper bound the function returns the maximum stored date, derived here from the rows list_all returns, after a newer publication is added.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.effective import effective_date</p>
+<p>def field(row, name): return row[name] if isinstance(row, dict) else getattr(row, name)</p>
+<p>newest = &quot;2998-07-01&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2998-06-03&quot;, currency=&quot;ZZA&quot;, rate=&quot;1.5&quot;) db.rates.replace_rate(date=newest, currency=&quot;ZZA&quot;, rate=&quot;1.7&quot;)</p>
+<p>dates = [field(r, &quot;date&quot;) for r in db.rates.list_all()] assert effective_date(db, None) == max(dates) assert effective_date(db, None) == newest === END AC effective-date-latest ===</p>
+<p>=== AC effective-date-sees-new-load ===<br>Intent: The function reads the repository on every call, so a publication stored after an earlier call is visible to the next call.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.effective import effective_date</p>
+<p>older = &quot;2998-08-01&quot; newer = &quot;2998-08-04&quot; request = &quot;2998-08-09&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=older, currency=&quot;ZZA&quot;, rate=&quot;1.5&quot;) assert effective_date(db, request) == older db.rates.replace_rate(date=newer, currency=&quot;ZZA&quot;, rate=&quot;1.6&quot;) assert effective_date(db, request) == newer === END AC effective-date-sees-new-load ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Reach the store only through <code>db.rates.&lt;operation&gt;(...)</code>; write no SQL and open no driver.</li><li>Do not cache dates between calls.</li><li>Do not hardcode a date or a count; every value comes from a query.</li></ul></article>
+</main>
+</body>
+</html>

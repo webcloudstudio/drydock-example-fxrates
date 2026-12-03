@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.005051.528Z_fxrates_plan_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.005051.528Z_fxrates_plan_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.005051.528Z_fxrates_plan_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>=== BEGIN ARTIFACT FEATURE-ConvertLatest.md ===
+# FEATURE: Convert Latest
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Convert an amount on the latest publication date when the request carries no date. |
+| Depends On | FEATURE-Convert.md, FEATURE-EurBase.md |
+| Consumes | GET /convert |
+
+## Questions
+
+- None.
+
+## Purpose
+
+When `GET /convert` is called without `date`, the conversion uses the latest publication date stored. The response `date` field carries that date. The rate, the result, the rounding and the error statuses are those of `FEATURE-Convert.md`.
+
+## Behavior
+
+- No `date` parameter: the effective date is the latest stored publication date.
+- The `date` field in the body is that latest date.
+- When the store holds no rates, the response is 404.
+- A non-EUR currency with no rate on the latest date gives 404.
+- A missing required parameter or a malformed `amount` still gives 422.
+
+## Database Interface
+
+- None — persistence is owned by FEATURE-EurBase.md.
+
+## Programmatic Acceptance
+
+=== AC convert-latest-uses-latest-date ===
+Intent: Without a date, /convert reports the latest stored publication date and computes rate and result from that date&#x27;s stored rates; the far-future fixture date makes it the latest, and the expectation is derived from the seeded inputs with Decimal.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+latest = &quot;2999-12-31&quot;
+earlier = &quot;2999-12-30&quot;
+from_code = &quot;ZZA&quot;
+to_code = &quot;ZZB&quot;
+from_rate = &quot;3&quot;
+to_rate = &quot;7&quot;
+amount = &quot;10.05&quot;
+
+with db_session() as db:
+    db.rates.replace_rate(date=earlier, currency=from_code, rate=&quot;5&quot;)
+    db.rates.replace_rate(date=earlier, currency=to_code, rate=&quot;11&quot;)
+    db.rates.replace_rate(date=latest, currency=from_code, rate=from_rate)
+    db.rates.replace_rate(date=latest, currency=to_code, rate=to_rate)
+
+    client = web_client()
+    response = client.get(&quot;/convert&quot;, params={&quot;from&quot;: from_code, &quot;to&quot;: to_code, &quot;amount&quot;: amount})
+    assert response.status_code == 200
+    body = response.json()
+
+    exact = Decimal(to_rate) / Decimal(from_rate)
+    rate = exact.quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN)
+    result = (Decimal(amount) * Decimal(to_rate) / Decimal(from_rate)).quantize(
+        Decimal(&quot;0.01&quot;), rounding=ROUND_HALF_EVEN
+    )
+    assert body[&quot;date&quot;] == latest
+    assert body[&quot;from&quot;] == from_code
+    assert body[&quot;to&quot;] == to_code
+    assert body[&quot;amount&quot;] == amount
+    assert body[&quot;rate&quot;] == f&quot;{rate:.6f}&quot;
+    assert body[&quot;result&quot;] == f&quot;{result:.2f}&quot;
+=== END AC convert-latest-uses-latest-date ===
+
+=== AC convert-latest-eur-leg ===
+Intent: Converting from EUR without a date uses the implicit rate 1 on the latest publication date; the expectation is derived from the seeded rate with Decimal.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+latest = &quot;2999-12-31&quot;
+to_code = &quot;ZZB&quot;
+to_rate = &quot;7.3&quot;
+amount = &quot;100&quot;
+
+with db_session() as db:
+    db.rates.replace_rate(date=latest, currency=to_code, rate=to_rate)
+
+    client = web_client()
+    response = client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;EUR&quot;, &quot;to&quot;: to_code, &quot;amount&quot;: amount})
+    assert response.status_code == 200
+    body = response.json()
+
+    rate = (Decimal(to_rate) / Decimal(1)).quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN)
+    result = (Decimal(amount) * Decimal(to_rate)).quantize(Decimal(&quot;0.01&quot;), rounding=ROUND_HALF_EVEN)
+    assert body[&quot;date&quot;] == latest
+    assert body[&quot;rate&quot;] == f&quot;{rate:.6f}&quot;
+    assert body[&quot;result&quot;] == f&quot;{result:.2f}&quot;
+=== END AC convert-latest-eur-leg ===
+
+=== AC convert-latest-validation ===
+Intent: Omitting the date does not relax parameter validation: a missing amount and a malformed amount both give 422.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+missing = client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;})
+assert missing.status_code == 422
+malformed = client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;abc&quot;})
+assert malformed.status_code == 422
+=== END AC convert-latest-validation ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never use floating point; compute with `decimal` and round half to even only at the output boundary.
+- The empty-store 404 is covered by the project&#x27;s own pytest suite against an isolated initialized store, never by deleting data from the configured working database.
+- Do not hardcode a date or a rate; the latest date comes from the store.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-History.md ===
+# FEATURE: History
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Summarize a currency&#x27;s stored rates over an optional period with minimum, maximum and mean. |
+| Depends On | FEATURE-WebServer.md, DATABASE.md |
+| Provides | GET /history/{code} |
+| Consumes | rates.list_by_currency, app_server.validation |
+
+## Questions
+
+- None.
+
+## Purpose
+
+`GET /history/{code}[?start=&lt;date&gt;][&amp;end=&lt;date&gt;]` returns the stored rates of one currency for the publication dates from `start` through `end` inclusive, ascending, with count, minimum, maximum and mean.
+
+## Response
+
+```json
+{&quot;currency&quot;: &quot;&lt;code&gt;&quot;, &quot;base&quot;: &quot;EUR&quot;, &quot;count&quot;: 0, &quot;min&quot;: null, &quot;max&quot;: null, &quot;mean&quot;: null, &quot;points&quot;: [{&quot;date&quot;: &quot;&lt;date&gt;&quot;, &quot;rate&quot;: &quot;&lt;stored text&gt;&quot;}]}
+```
+
+- `points` is ascending by date; each `rate` is the stored text.
+- `min` and `max` are the stored text of the smallest and largest rate by Decimal value.
+- `mean` is the exact Decimal mean of the point rates, rounded half to even to six decimals and written with exactly six decimals, as a string.
+- Both bounds are optional and inclusive.
+- A malformed `start` or `end`, including a date that is not a real calendar day, gives 422 through the shared validators in `app_server.validation`.
+- The empty history and the unknown currency are owned by `FEATURE-HistoryEmpty.md` and `FEATURE-HistoryUnknown.md`; this specification covers the populated summary.
+
+## Database Interface
+
+- `FEATURE-RATE-004` — read: list a currency&#x27;s rates over a period - supplies: `currency`, `start_date`, `end_date` - returns: `id`, `date`, `currency`, `rate`
+
+## Programmatic Acceptance
+
+=== AC history-full-range ===
+Intent: Without bounds the history lists every stored point of the currency ascending, with min and max taken by value but returned as stored text and the mean computed exactly; the seed rates differ in text form so value order differs from text order.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZH&quot;
+seeded = [
+    (&quot;2999-03-03&quot;, &quot;1.10&quot;),
+    (&quot;2999-03-01&quot;, &quot;9.5&quot;),
+    (&quot;2999-03-05&quot;, &quot;10.25&quot;),
+    (&quot;2999-03-02&quot;, &quot;1.2&quot;),
+    (&quot;2999-03-04&quot;, &quot;1.05&quot;),
+]
+
+with db_session() as db:
+    for d, r in seeded:
+        db.rates.replace_rate(date=d, currency=currency, rate=r)
+
+    client = web_client()
+    response = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: &quot;2999-03-01&quot;, &quot;end&quot;: &quot;2999-03-05&quot;})
+    assert response.status_code == 200
+    body = response.json()
+
+    ordered = sorted(seeded)
+    values = [Decimal(r) for _, r in ordered]
+    mean = (sum(values) / len(values)).quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN)
+    assert body[&quot;currency&quot;] == currency
+    assert body[&quot;count&quot;] == len(ordered)
+    assert body[&quot;min&quot;] == min(ordered, key=lambda p: Decimal(p[1]))[1]
+    assert body[&quot;max&quot;] == max(ordered, key=lambda p: Decimal(p[1]))[1]
+    assert body[&quot;mean&quot;] == f&quot;{mean:.6f}&quot;
+    assert body[&quot;points&quot;] == [{&quot;date&quot;: d, &quot;rate&quot;: r} for d, r in ordered]
+=== END AC history-full-range ===
+
+=== AC history-bounds-inclusive ===
+Intent: start and end are inclusive and each can be given alone; the expected points are filtered from the seeded inputs by the same comparison.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZI&quot;
+seeded = [
+    (&quot;2999-04-01&quot;, &quot;2.1&quot;),
+    (&quot;2999-04-02&quot;, &quot;2.2&quot;),
+    (&quot;2999-04-03&quot;, &quot;2.3&quot;),
+    (&quot;2999-04-04&quot;, &quot;2.4&quot;),
+]
+start = &quot;2999-04-02&quot;
+end = &quot;2999-04-03&quot;
+
+with db_session() as db:
+    for d, r in seeded:
+        db.rates.replace_rate(date=d, currency=currency, rate=r)
+
+    client = web_client()
+
+    both = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: start, &quot;end&quot;: end})
+    assert both.status_code == 200
+    expected = [p for p in sorted(seeded) if start &lt;= p[0] &lt;= end]
+    assert both.json()[&quot;points&quot;] == [{&quot;date&quot;: d, &quot;rate&quot;: r} for d, r in expected]
+    assert both.json()[&quot;count&quot;] == len(expected)
+
+    only_start = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: start})
+    assert only_start.status_code == 200
+    expected = [p for p in sorted(seeded) if p[0] &gt;= start]
+    assert only_start.json()[&quot;points&quot;] == [{&quot;date&quot;: d, &quot;rate&quot;: r} for d, r in expected]
+
+    only_end = client.get(f&quot;/history/{currency}&quot;, params={&quot;end&quot;: end})
+    assert only_end.status_code == 200
+    expected = [p for p in sorted(seeded) if p[0] &lt;= end]
+    assert only_end.json()[&quot;points&quot;] == [{&quot;date&quot;: d, &quot;rate&quot;: r} for d, r in expected]
+=== END AC history-bounds-inclusive ===
+
+=== AC history-mean-half-even ===
+Intent: The mean is rounded half to even to six decimals from the exact value; two seeded rates whose mean ends in a tie at the seventh decimal exercise the half-even rule, and the expectation is derived with Decimal.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from decimal import Decimal, ROUND_HALF_EVEN
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZJ&quot;
+seeded = [(&quot;2999-05-01&quot;, &quot;1.000001&quot;), (&quot;2999-05-02&quot;, &quot;1.000002&quot;)]
+
+with db_session() as db:
+    for d, r in seeded:
+        db.rates.replace_rate(date=d, currency=currency, rate=r)
+
+    client = web_client()
+    response = client.get(f&quot;/history/{currency}&quot;)
+    assert response.status_code == 200
+    body = response.json()
+
+    values = [Decimal(r) for _, r in seeded]
+    mean = (sum(values) / len(values)).quantize(Decimal(&quot;0.000001&quot;), rounding=ROUND_HALF_EVEN)
+    assert body[&quot;count&quot;] == len(seeded)
+    assert body[&quot;mean&quot;] == f&quot;{mean:.6f}&quot;
+=== END AC history-mean-half-even ===
+
+=== AC history-malformed-bounds ===
+Intent: A malformed start, a malformed end, and a well-formed date that is not a real calendar day each give 422.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+assert client.get(&quot;/history/USD&quot;, params={&quot;start&quot;: &quot;2025-01-31-x&quot;}).status_code == 422
+assert client.get(&quot;/history/USD&quot;, params={&quot;end&quot;: &quot;not-a-date&quot;}).status_code == 422
+assert client.get(&quot;/history/USD&quot;, params={&quot;start&quot;: &quot;2025-02-30&quot;}).status_code == 422
+=== END AC history-malformed-bounds ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Never use floating point; min and max are chosen by Decimal value but returned as stored text.
+- Read rates only through `db.rates.list_by_currency`; do not issue SQL.
+- Do not hardcode a rate, a date or a count; every value comes from the store.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-HistoryEmpty.md ===
+# FEATURE: History Empty
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Return an empty history summary when no stored point of a known currency matches the period. |
+| Depends On | FEATURE-History.md |
+| Consumes | GET /history/{code} |
+
+## Questions
+
+- None.
+
+## Purpose
+
+When a currency has stored rates but none fall within the requested period, `GET /history/{code}` responds 200 with `count` 0, `min`, `max` and `mean` null, and `points` an empty list. This includes a `start` that is after `end`.
+
+## Behavior
+
+- Empty period: 200, `count` 0, `min`/`max`/`mean` null, `points` `[]`.
+- `start` after `end`: the same empty body with status 200, not 422.
+- A currency with no stored rate at all is not this case; it gives 404 under `FEATURE-HistoryUnknown.md`.
+
+## Database Interface
+
+- None — persistence is owned by FEATURE-History.md.
+
+## Programmatic Acceptance
+
+=== AC history-empty-after-range ===
+Intent: A known currency whose stored points all precede the requested start returns the empty summary with status 200.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZK&quot;
+stored_date = &quot;2999-06-01&quot;
+start = &quot;2999-12-01&quot;
+
+with db_session() as db:
+    db.rates.replace_rate(date=stored_date, currency=currency, rate=&quot;4.5&quot;)
+
+    client = web_client()
+    response = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: start})
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;currency&quot;] == currency
+    assert body[&quot;count&quot;] == 0
+    assert body[&quot;min&quot;] is None
+    assert body[&quot;max&quot;] is None
+    assert body[&quot;mean&quot;] is None
+    assert body[&quot;points&quot;] == []
+=== END AC history-empty-after-range ===
+
+=== AC history-empty-start-after-end ===
+Intent: With start later than end, a known currency whose points lie inside both dates still returns the empty summary with status 200.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZL&quot;
+start = &quot;2999-07-20&quot;
+end = &quot;2999-07-10&quot;
+
+with db_session() as db:
+    for d in (&quot;2999-07-12&quot;, &quot;2999-07-15&quot;, &quot;2999-07-18&quot;):
+        db.rates.replace_rate(date=d, currency=currency, rate=&quot;6.5&quot;)
+
+    client = web_client()
+    response = client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: start, &quot;end&quot;: end})
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;count&quot;] == 0
+    assert body[&quot;min&quot;] is None
+    assert body[&quot;max&quot;] is None
+    assert body[&quot;mean&quot;] is None
+    assert body[&quot;points&quot;] == []
+=== END AC history-empty-start-after-end ===
+
+=== AC history-empty-before-range ===
+Intent: An end bound earlier than every stored point of a known currency returns the empty summary with status 200.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZM&quot;
+end = &quot;2999-01-01&quot;
+
+with db_session() as db:
+    db.rates.replace_rate(date=&quot;2999-08-01&quot;, currency=currency, rate=&quot;8.5&quot;)
+
+    client = web_client()
+    response = client.get(f&quot;/history/{currency}&quot;, params={&quot;end&quot;: end})
+    assert response.status_code == 200
+    body = response.json()
+    assert body[&quot;count&quot;] == 0
+    assert body[&quot;points&quot;] == []
+=== END AC history-empty-before-range ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- An empty period for a known currency is never a 404.
+- Do not hardcode a currency or a date; the known currency is determined from stored rates.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-HistoryUnknown.md ===
+# FEATURE: History Unknown Currency
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Refuse a history request for a currency that has no stored rate at all. |
+| Depends On | FEATURE-History.md |
+| Consumes | GET /history/{code} |
+
+## Questions
+
+- None.
+
+## Purpose
+
+A `GET /history/{code}` for a currency with no stored rate at all responds 404. This includes `EUR`, which has an implicit rate but no stored rows, and a currency such as `HRK` whose published values were all `N/A` so nothing was stored.
+
+## Behavior
+
+- No stored row for the currency: 404, whatever the `start` and `end` bounds.
+- A currency with stored rates but none in the requested range is not a 404; it returns the empty history owned by `FEATURE-HistoryEmpty.md`.
+- A malformed bound still gives 422.
+
+## Database Interface
+
+- None — persistence is owned by FEATURE-History.md.
+
+## Programmatic Acceptance
+
+=== AC history-unknown-currency ===
+Intent: A currency code that nothing has stored gives 404, with and without bounds.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+code = &quot;ZZU&quot;
+assert client.get(f&quot;/history/{code}&quot;).status_code == 404
+assert client.get(f&quot;/history/{code}&quot;, params={&quot;start&quot;: &quot;2999-01-01&quot;, &quot;end&quot;: &quot;2999-12-31&quot;}).status_code == 404
+=== END AC history-unknown-currency ===
+
+=== AC history-eur-not-found ===
+Intent: EUR is the base with an implicit rate and no stored rows, so its history is 404.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+assert client.get(&quot;/history/EUR&quot;).status_code == 404
+=== END AC history-eur-not-found ===
+
+=== AC history-known-out-of-range-not-404 ===
+Intent: A currency that has stored rates outside the requested range is not unknown: the response is 200, which separates the 404 rule from the empty-period rule.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+currency = &quot;ZZV&quot;
+
+with db_session() as db:
+    db.rates.replace_rate(date=&quot;2999-09-01&quot;, currency=currency, rate=&quot;1.5&quot;)
+
+    client = web_client()
+    assert client.get(f&quot;/history/{currency}&quot;).status_code == 200
+    assert client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: &quot;2999-12-31&quot;}).status_code == 200
+=== END AC history-known-out-of-range-not-404 ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- Decide existence from stored rows only; never special-case a currency code in application code.
+- The 404 status is the contract; the error body is not compared.
+=== END ARTIFACT ===
+=== BEGIN ARTIFACT FEATURE-RequestValidation.md ===
+# FEATURE: Request Validation
+
+| Field | Value |
+|-------|-------|
+| Version | 20261105 V1 |
+| Description | Verify that the rates, convert and history routes refuse malformed requests with 422 and unknown currencies with 404. |
+| Depends On | FEATURE-RatesByDate.md, FEATURE-Convert.md, FEATURE-History.md |
+| Consumes | GET /rates/{date}, GET /convert, GET /history/{code}, app_server.validation |
+
+## Questions
+
+- None.
+
+## Purpose
+
+This integration story proves that every route uses the shared validators in `app_server.validation` and that validation and not-found conditions are kept distinct across the API.
+
+## Rules
+
+- A malformed date, or a well-formed date that is not a real calendar day, in a path or query gives 422.
+- A malformed or missing `amount` on `/convert` gives 422.
+- A missing required query parameter (`from`, `to`, `amount`) gives 422.
+- An unknown currency gives 404, never 422.
+- A request for a date before the first publication gives 404.
+- No status code from the earlier stories is weakened.
+
+## Database Interface
+
+- None — persistence is owned by FEATURE-History.md.
+
+## Programmatic Acceptance
+
+=== AC validation-malformed-dates ===
+Intent: Path and query dates that are malformed or not real calendar days give 422 on all three routes.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+for bad in (&quot;2025-13-01&quot;, &quot;2025-02-30&quot;, &quot;not-a-date&quot;, &quot;2025-1-5&quot;):
+    assert client.get(f&quot;/rates/{bad}&quot;).status_code == 422
+    assert client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: bad}).status_code == 422
+    assert client.get(&quot;/history/USD&quot;, params={&quot;start&quot;: bad}).status_code == 422
+    assert client.get(&quot;/history/USD&quot;, params={&quot;end&quot;: bad}).status_code == 422
+=== END AC validation-malformed-dates ===
+
+=== AC validation-convert-parameters ===
+Intent: A malformed amount and each missing required query parameter give 422.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+full = {&quot;from&quot;: &quot;USD&quot;, &quot;to&quot;: &quot;GBP&quot;, &quot;amount&quot;: &quot;1&quot;}
+for bad_amount in (&quot;abc&quot;, &quot;-1&quot;, &quot;1.&quot;, &quot;.5&quot;, &quot;1e3&quot;, &quot;&quot;):
+    params = dict(full, amount=bad_amount)
+    assert client.get(&quot;/convert&quot;, params=params).status_code == 422
+for missing in (&quot;from&quot;, &quot;to&quot;, &quot;amount&quot;):
+    params = {k: v for k, v in full.items() if k != missing}
+    assert client.get(&quot;/convert&quot;, params=params).status_code == 422
+=== END AC validation-convert-parameters ===
+
+=== AC validation-unknown-currency-is-404 ===
+Intent: An unknown currency gives 404 and not 422 on /convert and /history; a seeded publication on the requested date ensures the 404 comes from the missing currency and not from a missing date.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from persistence.testing import db_session
+from app_server.testing import web_client
+
+known = &quot;ZZW&quot;
+unknown = &quot;ZZX&quot;
+published = &quot;2999-02-01&quot;
+
+with db_session() as db:
+    db.rates.replace_rate(date=published, currency=known, rate=&quot;2.5&quot;)
+
+    client = web_client()
+    ok = client.get(&quot;/convert&quot;, params={&quot;from&quot;: known, &quot;to&quot;: &quot;EUR&quot;, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: published})
+    assert ok.status_code == 200
+    to_unknown = client.get(&quot;/convert&quot;, params={&quot;from&quot;: known, &quot;to&quot;: unknown, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: published})
+    assert to_unknown.status_code == 404
+    from_unknown = client.get(&quot;/convert&quot;, params={&quot;from&quot;: unknown, &quot;to&quot;: known, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: published})
+    assert from_unknown.status_code == 404
+    assert client.get(f&quot;/history/{unknown}&quot;).status_code == 404
+=== END AC validation-unknown-currency-is-404 ===
+
+=== AC validation-date-before-first-publication ===
+Intent: A request for a date earlier than every stored publication gives 404 and not 422, on /rates and /convert.
+Requires: python-package=fastapi; scope=test
+Requires: python-package=httpx2; scope=test
+
+from app_server.testing import web_client
+
+client = web_client()
+early = &quot;0001-01-01&quot;
+assert client.get(f&quot;/rates/{early}&quot;).status_code == 404
+assert client.get(&quot;/convert&quot;, params={&quot;from&quot;: &quot;EUR&quot;, &quot;to&quot;: &quot;USD&quot;, &quot;amount&quot;: &quot;1&quot;, &quot;date&quot;: early}).status_code == 404
+=== END AC validation-date-before-first-publication ===
+
+## User Acceptance
+
+- None.
+
+## Guardrails
+
+- FastAPI&#x27;s request validation produces 422; do not hand-roll a different status for malformed input.
+- Do not change a 404 into a 422 or the reverse to make a check pass.
+=== END ARTIFACT ===</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/fxrates_app/rates.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/fxrates_app/rates.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/fxrates_app/rates.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Rate storage: the only write path from parsed ECB data into the ``rates`` table.
+
+Rates are stored as the published text, unchanged. Nothing here converts a rate to a float or
+a Decimal. Callers pass only validated entries (see ``ecb.parse_history``), so a rejected file
+never reaches this module.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from persistence import Database
+
+__all__ = [&quot;store_history&quot;]
+
+
+def store_history(db: Database, entries: Iterable[tuple[str, str, str]]) -&gt; tuple[int, int]:
+    &quot;&quot;&quot;Store ``(date, currency, rate_text)`` entries, replacing any rate stored for the same pair.
+
+    Returns ``(dates, rates)``: the number of distinct dates and the number of entries supplied.
+    Entries are consumed once, after the caller has validated the whole file.
+    &quot;&quot;&quot;
+    items = list(entries)
+    for day, currency, rate in items:
+        db.rates.replace_rate(date=day, currency=currency, rate=rate)
+    dates = len({day for day, _, _ in items})
+    return dates, len(items)
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-RatesByDate.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-RatesByDate.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-RatesByDate.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: b6d18a42-b40e-40de-9768-8786db583770 drydock_core_id: b6d18a42-b40e-40de-9768-8786db583770</p>
+<hr>
+<h1>FEATURE: Rates By Date</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Return every rate on the effective publication date for a requested date at GET /rates/{date}.</td></tr><tr><td>Depends On</td><td>FEATURE-EffectiveDate.md, FEATURE-WebServer.md, DATABASE.md</td></tr><tr><td>Provides</td><td>GET /rates/{date}</td></tr><tr><td>Consumes</td><td>rates.effective_date, rates.list_by_date, app_server.validation</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Serve the euro reference rates published on a date. A request for a date the ECB did not publish on, such as a weekend, answers with the latest earlier publication.</p>
+<h2>Routes</h2>
+<div class="scroll"><table><thead><tr><th>Route</th><th>Success</th><th>Errors</th></tr></thead><tbody><tr><td><code>GET /rates/{date}</code></td><td>200 JSON body</td><td>404 when no publication exists on or before the date; 422 when the path date is malformed or not a real calendar date</td></tr></tbody></table></div>
+<p>Success body:</p>
+<pre><code>{&quot;date&quot;: &lt;effective date&gt;, &quot;requested&quot;: &lt;requested date&gt;, &quot;base&quot;: &quot;EUR&quot;, &quot;rates&quot;: {&lt;code&gt;: &lt;stored rate text&gt;, ...}}</code></pre>
+<h2>Behavior</h2>
+<ul><li>The path date is validated by the shared <code>app_server.validation</code> ISO date type. <code>2025-13-01</code> and <code>2025-02-30</code> both give 422.</li><li>The effective date comes from <code>rates.effective_date(db, requested)</code>. <code>None</code> gives 404.</li><li><code>rates</code> holds every currency with a rate on the effective date, read through <code>db.rates.list_by_date(date=effective)</code>. Each value is the stored text as a JSON string and is never converted through a float.</li><li><code>requested</code> echoes the path date.</li><li>The router is registered so that a literal <code>/rates/latest</code> route can be added ahead of this parameterized route.</li><li>Each request opens the store afresh. Nothing is cached.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-003</code> — read: list the rates published on a date - supplies: <code>date</code> - returns: <code>id</code>, <code>date</code>, <code>currency</code>, <code>rate</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC rates-by-date-exact ===<br>Intent: A request for a published date returns that date as both effective and requested, with every stored rate as the exact stored text; the fixture rates carry trailing digits that a float conversion would alter.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>published = &quot;2997-03-14&quot; stored = {&quot;ZZA&quot;: &quot;0.943&quot;, &quot;ZZB&quot;: &quot;161.5&quot;, &quot;ZZC&quot;: &quot;1.0393&quot;} route = &quot;/rates/{date}&quot;</p>
+<p>with db_session() as db: for code, text in stored.items(): db.rates.replace_rate(date=published, currency=code, rate=text)</p>
+<p>client = web_client() response = client.get(route.format(date=published)) assert response.status_code == 200 body = response.json() assert body == { &quot;date&quot;: published, &quot;requested&quot;: published, &quot;base&quot;: &quot;EUR&quot;, &quot;rates&quot;: stored, } === END AC rates-by-date-exact ===</p>
+<p>=== AC rates-by-date-fallback ===<br>Intent: A request for a date without a publication answers with the latest earlier publication while echoing the requested date; the earlier of two publications must not be chosen.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>older = &quot;2997-03-10&quot; newer = &quot;2997-03-14&quot; requested = &quot;2997-03-16&quot; older_rates = {&quot;ZZA&quot;: &quot;1.1&quot;} newer_rates = {&quot;ZZA&quot;: &quot;1.2&quot;, &quot;ZZB&quot;: &quot;2.2&quot;} route = &quot;/rates/{date}&quot;</p>
+<p>with db_session() as db: for code, text in older_rates.items(): db.rates.replace_rate(date=older, currency=code, rate=text) for code, text in newer_rates.items(): db.rates.replace_rate(date=newer, currency=code, rate=text)</p>
+<p>client = web_client() response = client.get(route.format(date=requested)) assert response.status_code == 200 body = response.json() assert body[&quot;date&quot;] == newer assert body[&quot;requested&quot;] == requested assert body[&quot;base&quot;] == &quot;EUR&quot; assert body[&quot;rates&quot;] == newer_rates === END AC rates-by-date-fallback ===</p>
+<p>=== AC rates-by-date-no-publication ===<br>Intent: A date before every stored publication answers 404, which is the status for no publication on or before the date.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>route = &quot;/rates/{date}&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2997-03-14&quot;, currency=&quot;ZZA&quot;, rate=&quot;1.1&quot;) client = web_client() response = client.get(route.format(date=&quot;1900-01-01&quot;)) assert response.status_code == 404 === END AC rates-by-date-no-publication ===</p>
+<p>=== AC rates-by-date-invalid-date ===<br>Intent: A malformed date, a month out of range, and a well-formed date that is not a real calendar day each answer 422, never 404 or 200.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>route = &quot;/rates/{date}&quot; bad_dates = [&quot;2025-13-01&quot;, &quot;2025-02-30&quot;, &quot;not-a-date&quot;, &quot;2025-1-5&quot;]</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2997-03-14&quot;, currency=&quot;ZZA&quot;, rate=&quot;1.1&quot;) client = web_client() for bad in bad_dates: response = client.get(route.format(date=bad)) assert response.status_code == 422, bad === END AC rates-by-date-invalid-date ===</p>
+<p>=== AC rates-by-date-sees-new-rows ===<br>Intent: A rate stored after an earlier request is visible to the next request, since the route holds no cache.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>published = &quot;2997-04-02&quot; route = &quot;/rates/{date}&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=published, currency=&quot;ZZA&quot;, rate=&quot;1.5&quot;) client = web_client() first = client.get(route.format(date=published)) assert first.status_code == 200 assert first.json()[&quot;rates&quot;] == {&quot;ZZA&quot;: &quot;1.5&quot;}</p>
+<p>db.rates.replace_rate(date=published, currency=&quot;ZZB&quot;, rate=&quot;2.5&quot;) second = client.get(route.format(date=published)) assert second.status_code == 200 assert second.json()[&quot;rates&quot;] == {&quot;ZZA&quot;: &quot;1.5&quot;, &quot;ZZB&quot;: &quot;2.5&quot;} === END AC rates-by-date-sees-new-rows ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Rates are returned as the stored text and never converted through a float.</li><li>Reach the store only through the repository; write no SQL.</li><li>Do not hardcode a rate, a date, or a count.</li><li>Do not add the <code>/rates/latest</code> route here; the router must leave room for it ahead of <code>/rates/{date}</code>.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.033037.752Z_fxrates_score-release_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.033037.752Z_fxrates_score-release_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.033037.752Z_fxrates_score-release_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>I&#x27;ll start by looking at the tree and the source before grading anything.The grader and the test suite both ran green. Next I&#x27;ll read the rest of the grader and the code behind the behavioral criteria, so I can tell what the green runs actually covered.The grader covers the HTTP status and body cases, but not every clause. Before deciding st-003 and st-008, I&#x27;ll check the store path and whether anything bypasses the persistence library.Most criteria now have direct evidence. What&#x27;s left to settle is the atomic-load and replace behavior of st-003, and the half-even rounding in st-006 (the grader&#x27;s known answers may not hit a tie). I&#x27;ll read the rounding code and then probe both against a throwaway database.The rounding is `ROUND_HALF_EVEN` at both quantize points, as the spec requires. Now the atomicity and replacement probe, run against a temporary database under the probe directory.The rejected file exited 3 and left the 176 stored rows untouched. Now the replacement and text-preservation check.```json
+{
+  &quot;criteria&quot;: [
+    {
+      &quot;id&quot;: &quot;st-001&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;The governed gate `sh sources/run.sh` exited 0 with 35 of 35 checks passing.&quot;,
+      &quot;evidence&quot;: [&quot;governed_gate full: PASS, return_code 0, &#x27;FxRates: 35 passed, 0 failed (of 35)&#x27;&quot;, &quot;sources/run.sh:1-20 is the grader whose exit status is the acceptance verdict&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-002&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;bin/test.sh ran green with exit 0 and 304 passed, 1 skipped, and the script propagates pytest&#x27;s status.&quot;,
+      &quot;evidence&quot;: [&quot;observation st-009: bin/test.sh exited 0, &#x27;304 passed, 1 skipped in 12.96s&#x27;&quot;, &quot;bin/test.sh:24-33 runs `python -m pytest -q` in .venv and exits with its status&quot;, &quot;bin/test.sh is POSIX sh (#!/bin/sh, set -eu, no bashisms)&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-003&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;Probed in a fresh temporary store: a good file loaded 176 rows, a file with an invalid rate exited 3 with nothing on stdout and no rows changed, and an overwrite replaced the existing rate as text.&quot;,
+      &quot;evidence&quot;: &quot;probe: init then load eurofxref-hist_2025-01.csv exit 0, 176 rows; load eurofxref-hist_bad.csv exit 3, stdout empty, stderr &#x27;rejected ... line 3: USD value 1.0x is not a decimal number&#x27;, rows still 176; load modified file with 2025-01-31 USD=1.10 exit 0, rate stored as &#x27;1.10&#x27; with typeof text, 176 rows, 0 duplicate (date,currency) pairs&quot;,
+      &quot;extra_evidence&quot;: [&quot;ecb/parser.py:parse_history validates the whole file before returning entries&quot;, &quot;fxrates_app/loading.py:load_csv_text opens the database only after parsing succeeds&quot;, &quot;run.sh A4 expects exit 3 for the bad file&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-004&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;The grader&#x27;s serve run answered GET /health with 200 and {\&quot;status\&quot;:\&quot;ok\&quot;} on the random local port.&quot;,
+      &quot;evidence&quot;: [&quot;governed_gate PASS H1: GET /health&quot;, &quot;governed_gate PASS S-start: serve --port answered /health (run.sh start_server)&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-005&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;Requests resolve to the latest publication on or before the date, and return 404 when none exists.&quot;,
+      &quot;evidence&quot;: [&quot;governed_gate PASS H5: /rates/2025-01-18 returned date 2025-01-17&quot;, &quot;governed_gate PASS H6: /rates/2024-12-31 returned 404&quot;, &quot;governed_gate PASS H16: /convert with date 2024-12-01 returned 404&quot;, &quot;fxrates_app/effective.py resolves the effective date&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-006&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;The known conversion and history answers matched exactly, and the code uses ROUND_HALF_EVEN at each quantize point.&quot;,
+      &quot;evidence&quot;: [&quot;governed_gate PASS H9-H12: exact rate/result strings matched, e.g. 40482.94 for EUR-&gt;JPY 250.25&quot;, &quot;governed_gate PASS H17, H18, H20: history min/max/mean matched&quot;, &quot;fxrates_app/convert.py:31-34 quantize with ROUND_HALF_EVEN to 6 and 2 decimals&quot;, &quot;fxrates_app/summary.py:77 mean quantized with ROUND_HALF_EVEN&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-007&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;Malformed dates, bad amounts, and missing parameters return 422, and unknown currencies return 404.&quot;,
+      &quot;evidence&quot;: [&quot;governed_gate PASS H7: /rates/2025-13-01 returned 422&quot;, &quot;governed_gate PASS H14: missing amount returned 422&quot;, &quot;governed_gate PASS H15: amount=abc returned 422&quot;, &quot;governed_gate PASS H21: malformed start date returned 422&quot;, &quot;governed_gate PASS H13 and H19: unknown currencies XXX and HRK returned 404&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-008&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;Application code reaches the database only through the shipped persistence library, with the DSN chosen from DATABASE_URL, and rates are stored as text.&quot;,
+      &quot;evidence&quot;: &quot;fxrates_app/config.py:database_dsn reads DATABASE_URL first; fxrates_app/rates.py:store_history writes only via db.rates.replace_rate; grep shows the only sqlite3 use outside persistence/ is in fxrates_app/commands.py, in except clauses; the rates table schema is rate TEXT NOT NULL (schema.sql:2); probe confirmed typeof(rate)=&#x27;text&#x27;&quot;
+    },
+    {
+      &quot;id&quot;: &quot;st-009&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;bin/test.sh exited 0 under `unshare -rn`, which runs with no network namespace.&quot;,
+      &quot;evidence&quot;: [&quot;observation st-009: `unshare -rn sh bin/test.sh` exited 0, &#x27;304 passed, 1 skipped&#x27;&quot;]
+    },
+    {
+      &quot;id&quot;: &quot;st-010&quot;,
+      &quot;verdict&quot;: &quot;MET&quot;,
+      &quot;rationale&quot;: &quot;The fetch tests replace download_archive with a stub, cover a successful load, and cover failed downloads that exit 1 with nothing stored.&quot;,
+      &quot;evidence&quot;: &quot;tests/test_fetch_command.py:3 states every test stubs fxrates_app.fetch.download_archive; test_fetch_reports_stored_counts (line 93) covers success; test_download_failure_exits_1_and_stores_nothing (line 176) and test_download_timeout_exits_1_and_stores_nothing (line 186) cover failed downloads; the suite passed 304 tests&quot;
+    }
+  ],
+  &quot;improvements&quot;: [
+    &quot;st-002 and st-003 have an empty `command`, so they rely on inference. Attach `command: [\&quot;sh\&quot;, \&quot;bin/test.sh\&quot;]` to st-002 so the gate pins it.&quot;,
+    &quot;Add an explicit tie-rounding case to the grader (for example, a conversion whose result ends exactly in 5 at the third decimal). The known answers do not exercise half-to-even ties, so st-006&#x27;s rounding rule is currently only verified by reading the code.&quot;,
+    &quot;Give st-003&#x27;s atomicity and replacement clauses their own grader checks (exit 3 with zero rows changed, and a same-key overwrite), as the probe above did by hand.&quot;
+  ]
+}
+```</pre></article>
+</main>
+</body>
+</html>

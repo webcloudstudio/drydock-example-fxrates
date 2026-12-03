@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_cli_dispatch.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_cli_dispatch.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_cli_dispatch.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;CLI dispatch, the registry, and the exit-code convention, run in-process.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+
+import pytest
+
+from cli import registry
+from cli.errors import EXIT_OPERATIONAL, EXIT_REJECTED_FILE, OperationalError
+from cli.testing import cli_runner
+
+
+@pytest.fixture
+def probe_command() -&gt; Iterator[Callable[..., None]]:
+    &quot;&quot;&quot;Register a command for one test and remove it afterwards.&quot;&quot;&quot;
+    names: list[str] = []
+
+    def add(name: str, handler: registry.Handler, help: str = &quot;probe&quot;) -&gt; None:
+        registry.register(name, handler, help)
+        names.append(name)
+
+    yield add
+    for name in names:
+        registry.unregister(name)
+
+
+def test_no_command_returns_usage_code_with_empty_stdout() -&gt; None:
+    code, out, err = cli_runner()
+
+    assert code == 2
+    assert out == &quot;&quot;
+    assert err != &quot;&quot;
+
+
+def test_unknown_command_returns_usage_code_with_empty_stdout() -&gt; None:
+    code, out, _ = cli_runner(&quot;zz-unregistered-command&quot;)
+
+    assert code == 2
+    assert out == &quot;&quot;
+
+
+def test_unknown_option_on_registered_command_is_passed_to_handler(probe_command) -&gt; None:
+    seen: list[list[str]] = []
+    probe_command(&quot;zz-test-opts&quot;, lambda args: seen.append(list(args)) or 0)
+
+    code, _, _ = cli_runner(&quot;zz-test-opts&quot;, &quot;--json&quot;, &quot;-x&quot;)
+
+    assert code == 0
+    assert seen == [[&quot;--json&quot;, &quot;-x&quot;]]
+
+
+def test_help_flag_returns_zero_and_prints_commands_to_stdout(probe_command) -&gt; None:
+    probe_command(&quot;zz-test-help&quot;, lambda args: 0, &quot;help probe&quot;)
+
+    code, out, _ = cli_runner(&quot;--help&quot;)
+
+    assert code == 0
+    assert &quot;zz-test-help&quot; in out
+
+
+def test_handler_return_value_is_main_return_value(probe_command) -&gt; None:
+    probe_command(&quot;zz-test-rc&quot;, lambda args: EXIT_REJECTED_FILE)
+
+    code, _, _ = cli_runner(&quot;zz-test-rc&quot;)
+
+    assert code == EXIT_REJECTED_FILE
+
+
+def test_handler_receives_empty_list_when_no_arguments_follow(probe_command) -&gt; None:
+    seen: list[list[str]] = []
+    probe_command(&quot;zz-test-empty&quot;, lambda args: seen.append(list(args)) or 0)
+
+    assert cli_runner(&quot;zz-test-empty&quot;)[0] == 0
+    assert seen == [[]]
+
+
+def test_operational_error_returns_one_and_writes_stderr_only(probe_command) -&gt; None:
+    def fails(args: list[str]) -&gt; int:
+        raise OperationalError(&quot;store unavailable&quot;)
+
+    probe_command(&quot;zz-test-operational&quot;, fails)
+
+    code, out, err = cli_runner(&quot;zz-test-operational&quot;)
+
+    assert code == EXIT_OPERATIONAL == 1
+    assert out == &quot;&quot;
+    assert &quot;store unavailable&quot; in err
+
+
+def test_help_flag_is_not_swallowed_by_a_registered_command(probe_command) -&gt; None:
+    seen: list[list[str]] = []
+    probe_command(&quot;zz-test-passthrough&quot;, lambda args: seen.append(list(args)) or 0)
+
+    cli_runner(&quot;zz-test-passthrough&quot;, &quot;-h&quot;)
+
+    assert seen == [[&quot;-h&quot;]]
+
+
+def test_registering_a_name_twice_replaces_the_handler(probe_command) -&gt; None:
+    probe_command(&quot;zz-test-replace&quot;, lambda args: 0)
+    probe_command(&quot;zz-test-replace&quot;, lambda args: 3)
+
+    assert cli_runner(&quot;zz-test-replace&quot;)[0] == 3
+
+
+@pytest.mark.parametrize(&quot;name&quot;, [&quot;&quot;, &quot;-bad&quot;, &quot;has space&quot;])
+def test_register_refuses_invalid_names(name: str) -&gt; None:
+    with pytest.raises(ValueError):
+        registry.register(name, lambda args: 0, &quot;bad&quot;)
+
+
+def test_registry_lists_registered_names_only(probe_command) -&gt; None:
+    probe_command(&quot;zz-test-listed&quot;, lambda args: 0)
+
+    assert &quot;zz-test-listed&quot; in registry.names()
+    registry.unregister(&quot;zz-test-listed&quot;)
+    assert &quot;zz-test-listed&quot; not in registry.names()
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/commands/18-score-build-report.stdout.log</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/commands/18-score-build-report.stdout.log</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/commands/18-score-build-report.stdout.log">Raw file</a></div></header>
+<article class="doc"><pre>Drydock 0.8.0  Copyright (c) 2026 Web Cloud Studio. All rights reserved.
+
+Build report: FxRates
+  evidence: /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/targets/FxRates/evidence
+  usage:    /mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.003933/workspace/logs/llm.jsonl
+
+  Blueprint acceptance (last `score ac`): PASS 107  FAIL 0  UNVERIFIED 0  PREPASSED 0  (107 AC)
+
+  Block                     Build AC  Calls     Cached  Uncached     Hit   Output     Time
+  ────────────────────────────────────────────────────────────────────────────────────────
+  ✓ Block 2 · Foundational       4/4      1          0         0       —        0       0s
+  ✓ Block 1 · Foundational       2/2      1    179,794        10  100.0%    1,494  11m 07s
+  ✓ Block 3 · Foundational       7/7      1    704,755        30  100.0%   29,545   3m 05s
+  ✓ Block 4 · Service            7/7      1  1,020,714        38  100.0%   26,933   2m 29s
+  ✓ Block 5 · Service            3/3      1    565,204        30  100.0%   11,818   1m 23s
+  ✓ Block 6 · Service            6/6      1    552,577        24  100.0%   17,080   2m 01s
+  ✓ Block 7 · Service            3/3      1    277,528        18  100.0%    5,288   1m 04s
+  ✓ Block 8 · Service          19/19      1  2,261,149        60  100.0%   42,141   6m 23s
+  ✓ Block 9 · Service          24/24      1    242,153         6  100.0%      523  15m 55s
+  ✓ Block 10 · Service         13/13      1    871,095        34  100.0%   20,554   2m 37s
+  ✓ Block 11 · Service           3/3      1    210,209        14  100.0%    5,223   2m 42s
+  ✓ Block 12 · Service           9/9      1    624,723        28  100.0%   11,835   2m 49s
+  ✓ Block 13 · Service           4/4      3    937,646        36  100.0%   26,034   5m 55s
+  ✓ Block 14 · Service           2/2      1    414,423        28  100.0%   10,215   6m 43s
+  ✓ Block 15 · Feature           1/1      1     45,998         6  100.0%      979      52s
+  ────────────────────────────────────────────────────────────────────────────────────────
+  TOTAL                      107/107     17  8,907,968       362  100.0%  209,662   1h 05m
+
+  Blocks: 15/15 verified · 14 on first call · 1 repaired
+  Model:  haiku
+  Tokens: 8,907,968 cached · 362 uncached · 209,662 out
+
+  Repairs
+    Block 13 · Service [block-13]
+      initial build  incomplete 3/4 AC · 295,409 in · 100.0% hit · 2m 02s
+                     not yet passing: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a
+      repair 1       incomplete 3/4 AC · 328,797 in · 100.0% hit · 1m 45s
+                     not yet passing: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a
+      repair 2       built      4/4 AC · 313,476 in · 100.0% hit · 2m 07s
+
+  Note: 1 execution(s) have no usage record; their tokens read as zero.
+
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/conftest.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/conftest.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/conftest.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Shared pytest fixtures for the fxrates test suite.
+
+Tests never open a network connection. Database locations are isolated per test by
+clearing the inherited environment and restoring it afterwards.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import ipaddress
+import socket
+from collections.abc import Callable, Iterator
+from typing import Any
+
+import pytest
+
+from fxrates_app.config import DATABASE_PATH_ENV, DATABASE_URL_ENV
+
+
+def _is_local_address(address: Any) -&gt; bool:
+    &quot;&quot;&quot;Return True for Unix socket paths and for connections to a loopback host.&quot;&quot;&quot;
+    if not isinstance(address, tuple) or not address:
+        return True  # AF_UNIX connections name a filesystem path, not a network host
+    host = address[0]
+    if not isinstance(host, str):
+        return False
+    if host == &quot;localhost&quot;:
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+@pytest.fixture(autouse=True)
+def deny_non_loopback_sockets(monkeypatch: pytest.MonkeyPatch) -&gt; Iterator[None]:
+    &quot;&quot;&quot;Refuse every socket connection to a non-loopback address for every test.
+
+    The suite must pass with network access denied, so any attempt to connect to a
+    remote host raises ``OSError`` instead of reaching the network.
+    &quot;&quot;&quot;
+    real_connect = socket.socket.connect
+    real_connect_ex = socket.socket.connect_ex
+
+    def guarded_connect(self: socket.socket, address: Any) -&gt; None:
+        if not _is_local_address(address):
+            raise OSError(f&quot;network connection denied in tests: {address!r}&quot;)
+        real_connect(self, address)
+
+    def guarded_connect_ex(self: socket.socket, address: Any) -&gt; int:
+        if not _is_local_address(address):
+            raise OSError(f&quot;network connection denied in tests: {address!r}&quot;)
+        return real_connect_ex(self, address)
+
+    monkeypatch.setattr(socket.socket, &quot;connect&quot;, guarded_connect)
+    monkeypatch.setattr(socket.socket, &quot;connect_ex&quot;, guarded_connect_ex)
+    yield
+
+
+@pytest.fixture
+def database_env(monkeypatch: pytest.MonkeyPatch) -&gt; Iterator[Callable[..., None]]:
+    &quot;&quot;&quot;Clear the database variables for this test, then let the test set them.
+
+    Call the returned setter with ``url=`` and/or ``path=`` to define a variable;
+    omit a keyword to leave that variable unset.
+    &quot;&quot;&quot;
+    monkeypatch.delenv(DATABASE_URL_ENV, raising=False)
+    monkeypatch.delenv(DATABASE_PATH_ENV, raising=False)
+
+    def set_env(*, url: str | None = None, path: str | None = None) -&gt; None:
+        if url is not None:
+            monkeypatch.setenv(DATABASE_URL_ENV, url)
+        if path is not None:
+            monkeypatch.setenv(DATABASE_PATH_ENV, path)
+
+    yield set_env
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompt_outputs/20261105.011307.604Z_fxrates_build_claude.output.txt</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompt_outputs/20261105.011307.604Z_fxrates_build_claude.output.txt</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompt_outputs/20261105.011307.604Z_fxrates_build_claude.output.txt">Raw file</a></div></header>
+<article class="doc"><pre>I&#x27;ll start by inspecting the build directory to see what already exists.The config and persistence layers from earlier blocks exist. Next I&#x27;ll read the persistence entry points, the existing tests, and the venv state.Earlier blocks are in place, and the venv has fastapi 0.162, uvicorn, httpx2, and pytest. Before writing code I need `open_database`&#x27;s behavior and a baseline test run.The baseline is green (8 passed). I&#x27;ll check how `open_database` treats a missing file, since the web dependency depends on it.`open_database` creates the file&#x27;s parent directory on demand and does not initialize schema, so the per-request dependency can open and close safely. I&#x27;ll write the web-server side first.Now the CLI package. Parsing, registry, and dispatch are separate modules, and `main` returns exit codes instead of exiting, as the foundation requires.Next, the `fxrates` executable at the root. It activates `.venv` and hands off to the package, then I&#x27;ll make it executable.The exit codes are right, but the usage error message is never printed: `main` swallows `UsageError` without writing its text. I&#x27;ll fix that so diagnostics reach stderr.Two things to tighten before running: one route-check test is convoluted, and the dependency has no test yet. I&#x27;ll simplify the first and add an isolated-store test for the per-request dependency.Last test file: one subprocess test for the packaging contract (the executable exists, is executable, and exits 2 with empty stdout), since the CLI guidance allows a single subprocess test for that. Then I&#x27;ll run the suite.Two failures, both from argparse: the top-level parser classifies `--json`, `-x`, and `-h` as its own options before the subcommand&#x27;s REMAINDER can take them. I&#x27;ll route a registered command name straight to its handler with the raw remainder, and keep argparse for help, unknown commands, and missing commands. That keeps the usage errors on argparse.The suite is green: 67 passed, run through `sh bin/test.sh`, which exits 0. The executable now prints its usage error reasons to stderr and exits 2.
+
+Restart required — run the start script or equivalent. This block adds the web-server package and the CLI entry point, which are server-side Python changes.
+
+&lt;reusable-compact filename=&quot;DATABASE.md&quot;&gt;
+Store: `persistence.open_database(dsn) -&gt; Database`; `persistence.initialize_database(dsn) -&gt; Database` (creates missing tables, preserves data). Operations: `db.rates.replace_rate(date, currency, rate) -&gt; row(id,date,currency,rate)` (upsert on date+currency); `db.rates.list_all() -&gt; rows` (date asc, currency asc); `db.rates.list_by_date(date) -&gt; rows` (currency asc); `db.rates.list_by_currency(currency, start_date=None, end_date=None) -&gt; rows` (inclusive bounds, date asc). Rates are stored as ECB text, never floats. Table `rates(id PK, date TEXT, currency TEXT, rate TEXT)`, UNIQUE(date,currency), INDEX(currency,date). Config: `fxrates_app.config.database_dsn()` (DATABASE_URL, then DATABASE_PATH, then data/app.db).
+&lt;/reusable-compact&gt;
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- app_server/__init__.py
+- app_server/main.py
+- app_server/dependencies.py
+- app_server/validation.py
+- app_server/testing.py
+- cli/__init__.py
+- cli/__main__.py
+- cli/commands.py
+- cli/errors.py
+- cli/parser.py
+- cli/registry.py
+- cli/testing.py
+- fxrates
+- tests/test_app_factory.py
+- tests/test_validation.py
+- tests/test_database_dependency.py
+- tests/test_cli_dispatch.py
+- tests/test_fxrates_executable.py
+
+SUMMARY:
+- **web-server:** `create_app()` returns a new FastAPI app each call, with a module-level `app`. `web_client()` returns a `TestClient` over a fresh app. `get_database` opens `open_database(database_dsn())` per request and closes it in a `finally`; `DatabaseDep` is the annotation for routes. `IsoDate`, `Amount`, and `OptionalIsoDate` are annotated types with validators only, so they work as path or query parameters and produce 422 on failure. No endpoints were added.
+- **cli-entry:** `cli.main(argv) -&gt; int` returns exit codes and never exits. The codes are 0 success, 1 operational (`OperationalError`), 2 usage (argparse errors, missing or unknown command), and 3 rejected file (a constant for handlers to return). The `fxrates` script activates `.venv` if present, changes to the app root, and runs `python -m cli`. No command is registered.
+- **Tests:** `sh bin/test.sh` ran 67 tests, all passing (exit 0). These cover the validators over HTTP, the dependency against an isolated store in `tmp_path`, registry dispatch and exit codes via `cli_runner`, and one subprocess test for the executable&#x27;s packaging.
+- **Not run verbatim:** the blueprint&#x27;s programmatic acceptance criteria were not executed as written. My tests mirror their assertions, but Drydock&#x27;s harness owns the criterion verdicts.
+
+Decisions made (listed so you can redirect):
+- `fxrates` changes to the app root before running. This makes `data/app.db` resolve the same way from any directory, which is a behavior change for relative `DATABASE_PATH` values.
+- A registered command name bypasses argparse and receives its raw arguments, so its own `--json` or `-h` reach its handler. argparse still handles help, unknown commands, and a missing command.
+- Registering an existing name replaces its handler instead of raising. I added `unregister` so tests can clean up after themselves.
+- `app_server/validation.py` imports `pydantic` directly. It is installed only as a transitive dependency of FastAPI, so it is not declared in `pyproject.toml`.
+
+&lt;blueprint-decisions&gt;
+[{&quot;spec&quot;:&quot;FEATURE-CliEntry.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Command routing and fxrates working directory&quot;,&quot;decision&quot;:&quot;Registered command names bypass argparse and receive the raw remaining arguments, so command-specific options such as -h reach the handler. argparse still handles help, unknown commands, and a missing command, returning 2. The fxrates script changes into the application root before running python -m cli, so a relative DATABASE_PATH resolves from the root. Acceptable, or should the caller&#x27;s working directory be preserved?&quot;},{&quot;spec&quot;:&quot;FEATURE-WebServer.md&quot;,&quot;severity&quot;:&quot;Low&quot;,&quot;subject&quot;:&quot;Validator implementation dependency&quot;,&quot;decision&quot;:&quot;The validators import pydantic.AfterValidator directly. pydantic is installed as a transitive dependency of fastapi but is not declared in pyproject.toml. Should it be declared explicitly through uv?&quot;}]
+&lt;/blueprint-decisions&gt;
+
+BLOCKERS:
+- None.</pre></article>
+</main>
+</body>
+</html>

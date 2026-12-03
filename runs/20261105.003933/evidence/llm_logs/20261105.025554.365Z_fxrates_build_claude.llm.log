@@ -1,0 +1,5 @@
+  upgraded=prompt_limit haiku->sonnet (98,123 > 98% of 100,000)
+  Claude session: resume id=2abf0035-5952-4f60-a7bb-4f9cd3d38d4e
+  Completed CLAUDE/claude-sonnet-5-5 (build)  rc=0
+    elapsed=2m 7.0s   provider=2m 5.4s   turns=9   cached=313,468 (100% hit)   uncached=8   write 101,942   out=6,772   cost=$0.5365   tps=53.3
+  tokens: cached=313,468 (100% hit) · uncached=8 · write 101,942 · out=6,772 · cost=$0.5365

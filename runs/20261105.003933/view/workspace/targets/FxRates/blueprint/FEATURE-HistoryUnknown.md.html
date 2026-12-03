@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-HistoryUnknown.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-HistoryUnknown.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-HistoryUnknown.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 913638ab-70f7-47d0-9148-e03b3e1c96ca drydock_core_id: 913638ab-70f7-47d0-9148-e03b3e1c96ca</p>
+<hr>
+<h1>FEATURE: History Unknown Currency</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Refuse a history request for a currency that has no stored rate at all.</td></tr><tr><td>Depends On</td><td>FEATURE-History.md</td></tr><tr><td>Consumes</td><td>GET /history/{code}</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>A <code>GET /history/{code}</code> for a currency with no stored rate at all responds 404. This includes <code>EUR</code>, which has an implicit rate but no stored rows, and a currency such as <code>HRK</code> whose published values were all <code>N/A</code> so nothing was stored.</p>
+<h2>Behavior</h2>
+<ul><li>No stored row for the currency: 404, whatever the <code>start</code> and <code>end</code> bounds.</li><li>A currency with stored rates but none in the requested range is not a 404; it returns the empty history owned by <code>FEATURE-HistoryEmpty.md</code>.</li><li>A malformed bound still gives 422.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-History.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC history-unknown-currency ===<br>Intent: A currency code that nothing has stored gives 404, with and without bounds.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() code = &quot;ZZU&quot; assert client.get(f&quot;/history/{code}&quot;).status_code == 404 assert client.get(f&quot;/history/{code}&quot;, params={&quot;start&quot;: &quot;2999-01-01&quot;, &quot;end&quot;: &quot;2999-12-31&quot;}).status_code == 404 === END AC history-unknown-currency ===</p>
+<p>=== AC history-eur-not-found ===<br>Intent: EUR is the base with an implicit rate and no stored rows, so its history is 404.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from app_server.testing import web_client</p>
+<p>client = web_client() assert client.get(&quot;/history/EUR&quot;).status_code == 404 === END AC history-eur-not-found ===</p>
+<p>=== AC history-known-out-of-range-not-404 ===<br>Intent: A currency that has stored rates outside the requested range is not unknown: the response is 200, which separates the 404 rule from the empty-period rule.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>currency = &quot;ZZV&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=&quot;2999-09-01&quot;, currency=currency, rate=&quot;1.5&quot;)</p>
+<p>client = web_client() assert client.get(f&quot;/history/{currency}&quot;).status_code == 200 assert client.get(f&quot;/history/{currency}&quot;, params={&quot;start&quot;: &quot;2999-12-31&quot;}).status_code == 200 === END AC history-known-out-of-range-not-404 ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Decide existence from stored rows only; never special-case a currency code in application code.</li><li>The 404 status is the contract; the error body is not compared.</li></ul></article>
+</main>
+</body>
+</html>

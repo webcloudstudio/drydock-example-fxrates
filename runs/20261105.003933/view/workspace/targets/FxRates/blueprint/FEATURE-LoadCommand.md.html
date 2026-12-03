@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-LoadCommand.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-LoadCommand.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-LoadCommand.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 2d0370be-6c59-4481-a3c1-d65842ec1fa2 drydock_core_id: 2d0370be-6c59-4481-a3c1-d65842ec1fa2</p>
+<hr>
+<h1>FEATURE: Load Command</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Implement <code>fxrates load &lt;csv&gt;</code> to validate and store an ECB history file and report the stored counts.</td></tr><tr><td>Depends On</td><td>FEATURE-CliEntry.md, FEATURE-Init.md, FEATURE-RateStorage.md, FEATURE-EcbParser.md</td></tr><tr><td>Provides</td><td>fxrates load</td></tr><tr><td>Consumes</td><td>ecb.parse_history, rates.store_history, persistence.open_database, cli.main</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>fxrates load &lt;csv&gt;</code> reads an ECB history file, validates the whole file, and stores it in one pass. The shared pipeline is <code>fxrates_app/loading.py: load_csv_text(text) -&gt; (dates, rates)</code>. It opens the store with <code>open_database(database_dsn())</code>, calls <code>ecb.parse_history</code>, then <code>rates.store_history</code>, and closes the database. It raises <code>RejectedFile</code> for an invalid file. <code>fxrates fetch</code> reuses it. The command registers itself in the CLI registry from <code>cli-entry</code>.</p>
+<h2>Behavior</h2>
+<ul><li>Success: stdout is the line <code>dates,rates</code> followed by the line <code>&lt;dates&gt;,&lt;rates&gt;</code>, and the exit status is 0. The counts are those returned by <code>store_history</code>.</li><li>A file with a valid header and no data rows prints <code>0,0</code> and exits 0.</li><li>A rejected file (wrong field count, invalid or repeated date, invalid value) exits 3, prints nothing to stdout, writes one diagnostic line to stderr, and stores nothing.</li><li>A wrong argument count is a usage error and exits 2.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by FEATURE-RateStorage.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC load-valid-file ===<br>Intent: Loading a valid file prints the header line and the counts derived from the fixture, stores every non-N/A rate as published text, and stores nothing for N/A.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>rows = { &quot;2999-09-02&quot;: [&quot;1.5&quot;, &quot;N/A&quot;], &quot;2999-09-01&quot;: [&quot;1.25&quot;, &quot;160.0&quot;], } currencies = [&quot;ZZU&quot;, &quot;ZZV&quot;]</p>
+<p>with tempfile.TemporaryDirectory() as d: p = os.path.join(d, &quot;hist.csv&quot;) with open(p, &quot;w&quot;, newline=&quot;&quot;) as f: w = csv.writer(f, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;] + currencies + [&quot;&quot;]) for dt, vals in rows.items(): w.writerow([dt] + vals + [&quot;&quot;]) code, out, err = cli_runner(&quot;load&quot;, p) assert code == 0</p>
+<p>stored = { dt: {c: v for c, v in zip(currencies, vals) if v != &quot;N/A&quot;} for dt, vals in rows.items() } n_dates = len([dt for dt, m in stored.items() if m]) n_rates = sum(len(m) for m in stored.values()) lines = out.splitlines() assert lines[0] == &quot;dates,rates&quot; assert lines[1] == f&quot;{n_dates},{n_rates}&quot; assert len(lines) == 2</p>
+<p>with db_session() as db: for dt, expected in stored.items(): got = {r.currency: r.rate for r in db.rates.list_by_date(date=dt)} assert got == expected === END AC load-valid-file ===</p>
+<p>=== AC load-twice-unchanged ===<br>Intent: Loading the same file twice reports the same counts both times and leaves the stored rows unchanged.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>dt = &quot;2999-09-05&quot; vals = {&quot;ZZU&quot;: &quot;3.5&quot;, &quot;ZZV&quot;: &quot;4.25&quot;}</p>
+<p>with tempfile.TemporaryDirectory() as d: p = os.path.join(d, &quot;hist.csv&quot;) with open(p, &quot;w&quot;, newline=&quot;&quot;) as f: w = csv.writer(f, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;] + list(vals) + [&quot;&quot;]) w.writerow([dt] + list(vals.values()) + [&quot;&quot;]) code1, out1, err1 = cli_runner(&quot;load&quot;, p) assert code1 == 0 with db_session() as db: before = [(r.currency, r.rate) for r in db.rates.list_by_date(date=dt)] total_before = len(db.rates.list_all()) code2, out2, err2 = cli_runner(&quot;load&quot;, p) assert code2 == 0 assert out1 == out2 with db_session() as db: after = [(r.currency, r.rate) for r in db.rates.list_by_date(date=dt)] total_after = len(db.rates.list_all()) assert before == after assert total_before == total_after assert dict(after) == vals === END AC load-twice-unchanged ===</p>
+<p>=== AC load-header-only ===<br>Intent: A file with a valid header and no data rows loads successfully and reports zero dates and zero rates.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner</p>
+<p>with tempfile.TemporaryDirectory() as d: p = os.path.join(d, &quot;hist.csv&quot;) with open(p, &quot;w&quot;, newline=&quot;&quot;) as f: w = csv.writer(f, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;, &quot;ZZU&quot;, &quot;&quot;]) code, out, err = cli_runner(&quot;load&quot;, p) assert code == 0</p>
+<p>lines = out.splitlines() assert lines[0] == &quot;dates,rates&quot; assert lines[1] == f&quot;{0},{0}&quot; assert len(lines) == 2 === END AC load-header-only ===</p>
+<p>=== AC load-rejected-file ===<br>Intent: A file with a valid first row and an invalid rate on a later row exits 3, prints nothing to stdout, and stores nothing, including the valid first row.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>good_date = &quot;2999-09-12&quot; bad_date = &quot;2999-09-11&quot;</p>
+<p>with tempfile.TemporaryDirectory() as d: p = os.path.join(d, &quot;hist.csv&quot;) with open(p, &quot;w&quot;, newline=&quot;&quot;) as f: w = csv.writer(f, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;, &quot;ZZU&quot;, &quot;&quot;]) w.writerow([good_date, &quot;1.5&quot;, &quot;&quot;]) w.writerow([bad_date, &quot;1.0x&quot;, &quot;&quot;]) code, out, err = cli_runner(&quot;load&quot;, p) assert code == 3 assert out == &quot;&quot;</p>
+<p>with db_session() as db: assert db.rates.list_by_date(date=good_date) == [] assert db.rates.list_by_date(date=bad_date) == [] === END AC load-rejected-file ===</p>
+<p>=== AC load-repeated-date-rejected ===<br>Intent: A file that repeats a date is rejected with exit 3 and stores nothing.<br>Requires: executable=python3; scope=test</p>
+<p>import csv import os import tempfile from cli.testing import cli_runner from persistence.testing import db_session</p>
+<p>dt = &quot;2999-09-15&quot;</p>
+<p>with tempfile.TemporaryDirectory() as d: p = os.path.join(d, &quot;hist.csv&quot;) with open(p, &quot;w&quot;, newline=&quot;&quot;) as f: w = csv.writer(f, lineterminator=&quot;\n&quot;) w.writerow([&quot;Date&quot;, &quot;ZZU&quot;, &quot;&quot;]) w.writerow([dt, &quot;1.5&quot;, &quot;&quot;]) w.writerow([dt, &quot;1.6&quot;, &quot;&quot;]) code, out, err = cli_runner(&quot;load&quot;, p) assert code == 3 assert out == &quot;&quot;</p>
+<p>with db_session() as db: assert db.rates.list_by_date(date=dt) == [] === END AC load-repeated-date-rejected ===</p>
+<p>=== AC load-usage-error ===<br>Intent: Running load with no file argument is a usage error that exits 2 with nothing on stdout.<br>Requires: executable=python3; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;load&quot;) assert code == 2 assert out == &quot;&quot; === END AC load-usage-error ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>A rejected file changes nothing: the whole file is validated before the first write.</li><li>A failing command writes nothing to stdout and one diagnostic line to stderr.</li><li>The command opens the store without initializing it.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/bin/test.sh</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/bin/test.sh</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/bin/test.sh">Raw file</a></div></header>
+<article class="doc"><pre>#!/bin/sh
+# CommandCenter Operation
+# Name: Run Test Suite
+# Type: batch
+
+# Runs `pytest -q` from the application root inside the project&#x27;s .venv.
+# Exits non-zero on any failure. Output is captured to data/logs/ and echoed.
+
+set -eu
+
+SCRIPT_DIR=$(cd &quot;$(dirname &quot;$0&quot;)&quot; &amp;&amp; pwd)
+PROJECT_DIR=$(cd &quot;$SCRIPT_DIR/..&quot; &amp;&amp; pwd)
+LOG_DIR=&quot;$PROJECT_DIR/data/logs&quot;
+TIMESTAMP=$(date &#x27;+%Y-%m-%d_%H%M%S&#x27;)
+LOG_FILE=&quot;$LOG_DIR/test_$TIMESTAMP.log&quot;
+
+mkdir -p &quot;$LOG_DIR&quot;
+cd &quot;$PROJECT_DIR&quot;
+
+if [ ! -f &quot;.venv/bin/activate&quot; ]; then
+    echo &quot;error: .venv not found; create it with &#x27;uv venv&#x27; and &#x27;uv sync&#x27;&quot; &gt;&amp;2
+    exit 1
+fi
+
+# shellcheck disable=SC1091
+set +u
+. &quot;.venv/bin/activate&quot;
+set -u
+
+echo &quot;=== test started at $(date &#x27;+%Y-%m-%d %H:%M:%S&#x27;) ===&quot; &gt; &quot;$LOG_FILE&quot;
+echo &quot;Working dir: $PROJECT_DIR&quot; &gt;&gt; &quot;$LOG_FILE&quot;
+echo &quot;---&quot; &gt;&gt; &quot;$LOG_FILE&quot;
+
+status=0
+python -m pytest -q &gt;&gt; &quot;$LOG_FILE&quot; 2&gt;&amp;1 || status=$?
+
+cat &quot;$LOG_FILE&quot;
+echo &quot;=== test finished at $(date &#x27;+%Y-%m-%d %H:%M:%S&#x27;) with exit $status ===&quot; | tee -a &quot;$LOG_FILE&quot;
+exit &quot;$status&quot;
+</pre></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,163 @@
+{
+  "applied": {
+    "02ca5f68-5861-4260-98ae-5594c6f10726": 1,
+    "0eb18ef8-52e5-43f4-8b2e-d5d21e203d7f": 1,
+    "279bb521-d2f0-4273-841f-0f4bedaeffcf": 1,
+    "29275f15-84ea-45d4-8c93-8ab75c80dd31": 1,
+    "377b9beb-0a65-405d-86c7-8cdc50bff783": 1,
+    "3ac2d9e4-01ef-45ac-9a2a-3f9e70b16732": 1,
+    "4788fa59-d332-4ee2-b8e6-4fdb7bc67b38": 1,
+    "4caff0b8-a7b0-422c-a42c-5821ee59c2d5": 1,
+    "5b25bcbe-3a8b-4e47-857c-82a0732eb644": 1,
+    "5dd0576c-59e9-439d-94a8-d0994fd8b37f": 1,
+    "77903acf-e43a-4627-a14b-2f312530ced1": 1,
+    "99293ea3-3d76-4af6-a9b5-599a9e42a1d5": 1,
+    "994da6cb-f1b6-4add-a920-e3e7f4e968e1": 1,
+    "a039fddb-5168-43eb-b93f-8cb9b0bdb486": 1
+  },
+  "build_id": "add4d0fb-b23d-4a1c-a75e-ef857904a3a2",
+  "consumed_contracts": {
+    "02ca5f68-5861-4260-98ae-5594c6f10726": [],
+    "0eb18ef8-52e5-43f4-8b2e-d5d21e203d7f": [],
+    "279bb521-d2f0-4273-841f-0f4bedaeffcf": [],
+    "29275f15-84ea-45d4-8c93-8ab75c80dd31": [],
+    "377b9beb-0a65-405d-86c7-8cdc50bff783": [],
+    "3ac2d9e4-01ef-45ac-9a2a-3f9e70b16732": [],
+    "4788fa59-d332-4ee2-b8e6-4fdb7bc67b38": [],
+    "4caff0b8-a7b0-422c-a42c-5821ee59c2d5": [],
+    "5b25bcbe-3a8b-4e47-857c-82a0732eb644": [],
+    "5dd0576c-59e9-439d-94a8-d0994fd8b37f": [],
+    "77903acf-e43a-4627-a14b-2f312530ced1": [],
+    "99293ea3-3d76-4af6-a9b5-599a9e42a1d5": [
+      {
+        "interface": "FEATURE-ECB-002",
+        "provider": "279bb521-d2f0-4273-841f-0f4bedaeffcf",
+        "revision": 1,
+        "signature": {
+          "database_operation": "61d20f05ec324c833f184a1c045580097df81009fae322ef371595fe55f1301d"
+        }
+      }
+    ],
+    "994da6cb-f1b6-4add-a920-e3e7f4e968e1": [],
+    "a039fddb-5168-43eb-b93f-8cb9b0bdb486": []
+  },
+  "directories": [
+    "app_server",
+    "bin",
+    "cli",
+    "data",
+    "persistence",
+    "services",
+    "sources",
+    "tests"
+  ],
+  "files": {
+    ".drydock-persistence.json": "c6f7cb5c997d03d55469c02853ee5cf95ce7adce76822be221a97e324a180967",
+    "README.md": "8658d150c6f7215c5e90f7b23c192f8dec0bbfd3090c35eb0c964b7a58d067f3",
+    "app_server/__init__.py": "e7205c91d9efe6440c4b8c9edd526dd88d72b3c32f4c10cffaf1d712906f6b52",
+    "app_server/main.py": "603ee566627d2a4a20c427114c9b87615d79d8e498aff5d676f9d3067c4915a9",
+    "app_server/testing.py": "335385dc708a0ffa9ccd981243dddf783007eda4adc47cbef1e09e760896a864",
+    "bin/test.sh": "b4a4f4836a4a56f619603a0267f0576eccb596f27f7a17b1bfd895434ed582b0",
+    "cli/__init__.py": "69e1a33f890449dc5cf33d05720a69a2c19bf0cf98917c71cd39c0cdbce24a96",
+    "cli/__main__.py": "1a554fbd6b80b6744a464a11895f3d37d0e9c6cdbfbcfa5bb9a7546ed8931f0f",
+    "cli/commands.py": "7399822937438f033c6c00a584acf87c4532faa8ebc7ba09666dcc0b895b337a",
+    "cli/parser.py": "eacbc7d16e9247a87ba85e3480dceb3d9d13dfaf0c2294fbae3b0a2f09dd0fef",
+    "cli/testing.py": "cce6e943c895cec84cd308708e09a4c36943fd65cc417557aad43b98caf9b729",
+    "conftest.py": "66417b4c6c80f08788360dece1ad6feb4fe77b40178f35e32ede199838437ded",
+    "data/app.db": "164f637c3d928720c9e1b70fb719adcbd812266a7d8fbe1c56a861dfd4065015",
+    "fxrates": "5e1958f8ae018ab14198b3a491acbd4a5197c9c4281361068b9e499d1b59dcb3",
+    "persistence/__init__.py": "60d0c981ab86304d29fb49fd7dc3ab412681177c2441f544086bfbdb687ab3c7",
+    "persistence/builder.py": "1b316af37287b0f1e6b1f1ce433695a977d8c7abf7b05c3bfe87477f70d2f6ff",
+    "persistence/db.py": "1cef272a0da334546bc7af3bfbfffa24dbe984db3ab8da07b6420128e163587c",
+    "persistence/postgres.py": "5bfcb9690109f1c38680386cc71cf205adf9cfd045db421342ee597d4ee30bbc",
+    "persistence/schema.py": "f213da9cd437cdf3aa6fbf159ce94ea93497dbe3d1d86dae01afe3e960817906",
+    "persistence/sqlite.py": "921d195d679bfe5591299cd568ffd110f3e385f9d8ab539895c2f5dcd840e30f",
+    "persistence/testing.py": "a1d7c33765b111a3129e641b9e8aa0ea5bd54db88f557f6f35d9f4fcd79e9ab6",
+    "pyproject.toml": "b200170a723ebfd5cf7b231ec75a8589e15e96202f3f65357782d7ae6bfcebae",
+    "schema-verification.json": "d666677891015ac606949d5dc09c329b4dc3ffd43b9d30083f56221f2f20e03e",
+    "schema.sql": "a26fcaa32c475fd35b301c1f6efa6ecec2e05dfa883bf323735a312eda5980c8",
+    "services/__init__.py": "5ee368b8b403ddb926e38792d6c660d7a6ec88ea5bd628ded82a91e52931d2f1",
+    "services/ecb_fetch.py": "e3de4c31472ee62e5576cd9585e72cbd6d64d57ac4f072578e9b2d2fadb32921",
+    "services/ecb_loader.py": "6b7f1d5f38095adc7f63865bce1c2496da121799bf3758fde5922bcd93759e5a",
+    "sources/eurofxref-hist_2025-01.csv": "a77de17e0b3c0b73f16805c200496298dae39e44c01bf6726f6c413d1634decf",
+    "sources/eurofxref-hist_2025-02-03_04.csv": "91c942eee600dc1dccaffd15bd2917625813d2050487be5de720ead2fc3e0d05",
+    "sources/eurofxref-hist_bad.csv": "91c5c0ffeacc455ee6e2e4f6c33996985d91f8a1bb6a1f35897660f3037d7b5e",
+    "sources/run.sh": "532a4f2189afd3e1fd33fec1e6ac3f210a233d7330a4b74e248559f236a1d1fc",
+    "tests/test_api_contract.py": "c93b33c5035953cdbd8b79c9492ea1e79211e9cce84e28d04ca5e65b51b3f2ae",
+    "tests/test_app_factory.py": "8cb3a9ce82eac1c00db053636cdc773965d879ad2c59083f1e2eebabb18dc422",
+    "tests/test_cli_foundation.py": "2b145c42dfca820d7876d42e37a92ff4656269cf1432bc33f3ede10c33a5b9c3",
+    "tests/test_fetch_load_commands.py": "944fe3b05c9e97e7146c8afef0351ffd44fc42e377a955c0b55b3400fb47b9a8",
+    "tests/test_init_command.py": "10e67058343167f0714ea8fda12dea6997b207ad10c702209cc248d8eb84c690",
+    "tests/test_loader_validation.py": "459b2807515fd1a780e4a976f8dae026b54da2330ada90a6d8e432257bad5a86",
+    "tests/test_rates_persistence_foundation.py": "945d404228c5029f8966ae142e090438c010a4db52dfebeb1cacb602ecf0f78a",
+    "tests/test_service_block.py": "452cb9ebaade9ece201c87f622946b027209c2344ba82ff9f426aa4799359074",
+    "uv.lock": "c4a2dac683d53c6edf8aa3772c48c4a0eba0e4471d0481e149094a97f43b7cf4"
+  },
+  "last_passing_commit": "235cc4398d7f1de515056c96c00b2b90f2b4f943",
+  "last_step": {
+    "application_commit": "235cc4398d7f1de515056c96c00b2b90f2b4f943",
+    "consumed_contracts": {
+      "02ca5f68-5861-4260-98ae-5594c6f10726": [],
+      "0eb18ef8-52e5-43f4-8b2e-d5d21e203d7f": [],
+      "279bb521-d2f0-4273-841f-0f4bedaeffcf": [],
+      "29275f15-84ea-45d4-8c93-8ab75c80dd31": [],
+      "377b9beb-0a65-405d-86c7-8cdc50bff783": [],
+      "3ac2d9e4-01ef-45ac-9a2a-3f9e70b16732": [],
+      "4788fa59-d332-4ee2-b8e6-4fdb7bc67b38": [],
+      "4caff0b8-a7b0-422c-a42c-5821ee59c2d5": [],
+      "5b25bcbe-3a8b-4e47-857c-82a0732eb644": [],
+      "5dd0576c-59e9-439d-94a8-d0994fd8b37f": [],
+      "77903acf-e43a-4627-a14b-2f312530ced1": [],
+      "99293ea3-3d76-4af6-a9b5-599a9e42a1d5": [
+        {
+          "interface": "FEATURE-ECB-002",
+          "provider": "279bb521-d2f0-4273-841f-0f4bedaeffcf",
+          "revision": 1,
+          "signature": {
+            "database_operation": "61d20f05ec324c833f184a1c045580097df81009fae322ef371595fe55f1301d"
+          }
+        }
+      ],
+      "994da6cb-f1b6-4add-a920-e3e7f4e968e1": [],
+      "a039fddb-5168-43eb-b93f-8cb9b0bdb486": []
+    },
+    "governing": [
+      {
+        "blueprint_id": "0eb18ef8-52e5-43f4-8b2e-d5d21e203d7f",
+        "core_id": "0eb18ef8-52e5-43f4-8b2e-d5d21e203d7f",
+        "criterion_id": "5908df45-ac93-533e-a191-dbbd3a668745",
+        "local_id": "supplied-grader",
+        "revision_sha256": "64e494284f2c3f3c1ff343e847665be6e472caca1b1098d1234c6cce69280dfa",
+        "source_commit": "2fef45dfd8ffe695d8159496c2fbf0bbdbb433ad",
+        "source_path": "blueprint/VERIFICATION.md",
+        "specification_revision": 1
+      }
+    ],
+    "operation_id": "951d9b17-aadd-442a-9ed4-20803b6bad14",
+    "supersessions": [],
+    "versions": {
+      "02ca5f68-5861-4260-98ae-5594c6f10726": 1,
+      "0eb18ef8-52e5-43f4-8b2e-d5d21e203d7f": 1,
+      "279bb521-d2f0-4273-841f-0f4bedaeffcf": 1,
+      "29275f15-84ea-45d4-8c93-8ab75c80dd31": 1,
+      "377b9beb-0a65-405d-86c7-8cdc50bff783": 1,
+      "3ac2d9e4-01ef-45ac-9a2a-3f9e70b16732": 1,
+      "4788fa59-d332-4ee2-b8e6-4fdb7bc67b38": 1,
+      "4caff0b8-a7b0-422c-a42c-5821ee59c2d5": 1,
+      "5b25bcbe-3a8b-4e47-857c-82a0732eb644": 1,
+      "5dd0576c-59e9-439d-94a8-d0994fd8b37f": 1,
+      "77903acf-e43a-4627-a14b-2f312530ced1": 1,
+      "99293ea3-3d76-4af6-a9b5-599a9e42a1d5": 1,
+      "994da6cb-f1b6-4add-a920-e3e7f4e968e1": 1,
+      "a039fddb-5168-43eb-b93f-8cb9b0bdb486": 1
+    }
+  },
+  "publication_operation": "951d9b17-aadd-442a-9ed4-20803b6bad14",
+  "resources": {
+    ".venv": "c7b69ad2b256dbdde0cf97dd337220fee228c16ca611532074a8f982d43c2ed0",
+    "venv": null
+  },
+  "retired_criteria": [],
+  "schema_version": 1,
+  "workspace": "/mnt/c/Users/barlo/projects/drydock/uat/FxRates/runs/20261105.034406/build/FxRates"
+}

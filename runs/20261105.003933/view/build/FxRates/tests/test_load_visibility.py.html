@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_load_visibility.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_load_visibility.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_load_visibility.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Load visibility: a load committed through the CLI is seen by the next HTTP request.
+
+The client is created once and reused across loads, so the test proves that nothing is cached
+between requests. Each test uses its own store under ``tmp_path``.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import csv
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app_server.testing import web_client
+from cli.testing import cli_runner
+from fxrates_app.config import database_dsn
+from persistence import Database, initialize_database
+
+
+@pytest.fixture
+def db(database_env: Callable[..., None], tmp_path: Path) -&gt; Iterator[Database]:
+    database_env(path=str(tmp_path / &quot;visibility.db&quot;))
+    database = initialize_database(database_dsn())
+    try:
+        yield database
+    finally:
+        database.close()
+
+
+def _write_ecb(path: Path, codes: list[str], rows: list[tuple[str, list[str]]]) -&gt; Path:
+    with path.open(&quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as handle:
+        writer = csv.writer(handle, lineterminator=&quot;\n&quot;)
+        writer.writerow([&quot;Date&quot;, *codes, &quot;&quot;])
+        for day, values in rows:
+            writer.writerow([day, *values, &quot;&quot;])
+    return path
+
+
+def test_stats_increase_by_exactly_the_loaded_dates_and_rates(db: Database, tmp_path: Path) -&gt; None:
+    codes = [&quot;ZZX&quot;, &quot;ZZY&quot;]
+    rows = [(&quot;2998-05-02&quot;, [&quot;1.25&quot;, &quot;2.5&quot;]), (&quot;2998-05-01&quot;, [&quot;1.5&quot;, &quot;N/A&quot;])]
+    stored = sum(1 for _, values in rows for value in values if value != &quot;N/A&quot;)
+    path = _write_ecb(tmp_path / &quot;visibility.csv&quot;, codes, rows)
+    client: TestClient = web_client()
+    before = client.get(&quot;/stats&quot;).json()
+
+    code, _, _ = cli_runner(&quot;load&quot;, str(path))
+
+    assert code == 0
+    after = client.get(&quot;/stats&quot;).json()
+    assert after[&quot;dates&quot;] == before[&quot;dates&quot;] + len(rows)
+    assert after[&quot;rates&quot;] == before[&quot;rates&quot;] + stored
+    assert after[&quot;last&quot;] &gt;= max(day for day, _ in rows)
+
+
+def test_reloading_the_same_file_leaves_the_reported_stats_unchanged(db: Database, tmp_path: Path) -&gt; None:
+    path = _write_ecb(tmp_path / &quot;again.csv&quot;, [&quot;ZZX&quot;], [(&quot;2998-06-01&quot;, [&quot;1.5&quot;]), (&quot;2998-06-02&quot;, [&quot;1.6&quot;])])
+    client = web_client()
+    assert cli_runner(&quot;load&quot;, str(path))[0] == 0
+    after_first = client.get(&quot;/stats&quot;).json()
+
+    assert cli_runner(&quot;load&quot;, str(path))[0] == 0
+
+    assert client.get(&quot;/stats&quot;).json() == after_first
+
+
+def test_a_currency_loaded_after_an_earlier_request_is_listed_by_the_next_request(
+    db: Database, tmp_path: Path
+) -&gt; None:
+    path = _write_ecb(tmp_path / &quot;one.csv&quot;, [&quot;ZZQ&quot;], [(&quot;2998-04-01&quot;, [&quot;3.125&quot;])])
+    client = web_client()
+    assert &quot;ZZQ&quot; not in client.get(&quot;/currencies&quot;).json()[&quot;currencies&quot;]
+
+    assert cli_runner(&quot;load&quot;, str(path))[0] == 0
+
+    assert &quot;ZZQ&quot; in client.get(&quot;/currencies&quot;).json()[&quot;currencies&quot;]
+</pre></article>
+</main>
+</body>
+</html>

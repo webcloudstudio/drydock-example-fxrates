@@ -1,0 +1,78 @@
+--- llm 1/14 · plan · claude claude-sonnet-5-5 · 20261105.004132.822Z-4e27e5fb ---
+2026-11-04 19:41:32 EST  Calling CLAUDE/sonnet (plan · topology)...
+  Claude session: start id=9c71f9cd-f4a3-4424-8f9f-710d4086bc52
+  Completed CLAUDE/claude-sonnet-5-5 (plan · topology)  rc=0
+    elapsed=2m 35.2s   provider=2m 34.2s   turns=1   cached=649 (100% hit)   uncached=2   write 78,874   out=22,645   cost=$0.5420   tps=145.9
+
+--- llm 2/14 · plan · claude claude-sonnet-5-5 · 20261105.004408.154Z-e5562fd5 ---
+2026-11-04 19:44:08 EST  Calling CLAUDE/sonnet (plan · blueprint batch 1)...
+  Claude session: start id=7d161fda-0aa5-4b7e-9b00-bf0166bbc21a
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 1)  rc=0
+    elapsed=34.2s   provider=33.3s   turns=1   cached=1,516 (100% hit)   uncached=2   write 95,343   out=5,541   cost=$0.4369   tps=161.8
+
+--- llm 3/14 · plan · claude claude-sonnet-5-5 · 20261105.004442.570Z-e2b5925f ---
+2026-11-04 19:44:42 EST  Calling CLAUDE/sonnet (plan · blueprint batch 2)...
+  Claude session: start id=fdc02701-a20a-4b6a-913a-eaa6878c370b
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 2)  rc=0
+    elapsed=1m 52.5s   provider=1m 50.0s   turns=1   cached=1,516 (100% hit)   uncached=2   write 98,981   out=17,440   cost=$0.5705   tps=155.0
+
+--- llm 4/14 · plan · claude claude-sonnet-5-5 · 20261105.004635.188Z-49e064ed ---
+2026-11-04 19:46:35 EST  Calling CLAUDE/sonnet (plan · blueprint batch 3)...
+  Claude session: start id=94505664-e81d-4a8a-92a7-678454807809
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 3)  rc=0
+    elapsed=1m 17.7s   provider=1m 16.1s   turns=1   cached=1,516 (100% hit)   uncached=2   write 98,542   out=12,303   cost=$0.5174   tps=158.4
+
+--- llm 5/14 · plan · claude claude-sonnet-5-5 · 20261105.004752.956Z-e364b0f9 ---
+2026-11-04 19:47:52 EST  Calling CLAUDE/sonnet (plan · blueprint batch 4)...
+  Claude session: start id=0b23de89-664c-40c9-9b0f-e3cdceebe75e
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 4)  rc=0
+    elapsed=1m 0.4s   provider=59.4s   turns=1   cached=1,516 (100% hit)   uncached=2   write 98,443   out=9,792   cost=$0.4918   tps=162.2
+
+--- llm 6/14 · plan · claude claude-sonnet-5-5 · 20261105.004853.429Z-03809f99 ---
+2026-11-04 19:48:53 EST  Calling CLAUDE/sonnet (plan · blueprint batch 5)...
+  Claude session: start id=f20e18a6-c74f-4e2a-a465-3fa0d7e07601
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 5)  rc=0
+    elapsed=1m 58.0s   provider=1m 55.8s   turns=1   cached=1,516 (100% hit)   uncached=2   write 98,813   out=18,720   cost=$0.5826   tps=158.6
+
+--- llm 7/14 · plan · claude claude-sonnet-5-5 · 20261105.005051.528Z-cb346db6 ---
+2026-11-04 19:50:51 EST  Calling CLAUDE/sonnet (plan · blueprint batch 6)...
+  Claude session: start id=990b9a28-b5a3-4634-bfd5-bb99f04598f0
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 6)  rc=0
+    elapsed=1m 1.7s   provider=1m 0.9s   turns=1   cached=1,516 (100% hit)   uncached=2   write 98,566   out=10,424   cost=$0.4987   tps=168.9
+
+--- llm 8/14 · plan · claude claude-sonnet-5-5 · 20261105.005153.331Z-c0094ea2 ---
+2026-11-04 19:51:53 EST  Calling CLAUDE/sonnet (plan · blueprint batch 7)...
+  Claude session: start id=e59173a1-4ac1-42c9-b6f0-2d936c5c593a
+  Completed CLAUDE/claude-sonnet-5-5 (plan · blueprint batch 7)  rc=0
+    elapsed=47.7s   provider=46.7s   turns=1   cached=1,516 (100% hit)   uncached=2   write 98,502   out=7,082   cost=$0.4650   tps=148.5
+
+--- llm 9/14 · plan · claude claude-sonnet-5-5 · 20261105.005246.335Z-8bd2bb75 ---
+2026-11-04 19:52:46 EST  Calling CLAUDE/sonnet (plan · artifact repair)...
+  Claude session: start id=6a6dd25f-cec9-409b-ad76-2685a24feb0e
+  Completed CLAUDE/claude-sonnet-5-5 (plan · artifact repair)  rc=0
+    elapsed=12.6s   provider=11.5s   turns=1   cached=1,516 (100% hit)   uncached=2   write 4,422   out=2,285   cost=$0.0407   tps=181.8
+
+--- llm 10/14 · lineage_attribute · claude claude-sonnet-5-5 · 20261105.005308.390Z-5ed85d55 ---
+2026-11-04 19:53:08 EST  Calling CLAUDE/sonnet (lineage_attribute)...
+  Completed CLAUDE/claude-sonnet-5-5 (lineage_attribute)  rc=0
+    elapsed=21.6s   provider=19.5s   turns=1   cached=1,516 (100% hit)   uncached=2   write 7,374   out=4,054   cost=$0.0702   tps=187.9
+
+--- llm 11/14 · lineage_attribute · claude claude-sonnet-5-5 · 20261105.005330.061Z-2dca3cc7 ---
+2026-11-04 19:53:30 EST  Calling CLAUDE/sonnet (lineage_attribute)...
+  Completed CLAUDE/claude-sonnet-5-5 (lineage_attribute)  rc=0
+    elapsed=11.1s   provider=9.2s   turns=1   cached=1,516 (100% hit)   uncached=2   write 4,901   out=1,145   cost=$0.0312   tps=103.2
+
+--- llm 12/14 · lineage_attribute · claude claude-sonnet-5-5 · 20261105.005341.423Z-1ae56b97 ---
+2026-11-04 19:53:41 EST  Calling CLAUDE/sonnet (lineage_attribute)...
+  Completed CLAUDE/claude-sonnet-5-5 (lineage_attribute)  rc=0
+    elapsed=8.9s   provider=7.9s   turns=1   cached=1,516 (100% hit)   uncached=2   write 3,890   out=1,068   cost=$0.0264   tps=119.7
+
+--- llm 13/14 · lineage_attribute · claude claude-sonnet-5-5 · 20261105.005350.414Z-a7d16d07 ---
+2026-11-04 19:53:50 EST  Calling CLAUDE/sonnet (lineage_attribute)...
+  Completed CLAUDE/claude-sonnet-5-5 (lineage_attribute)  rc=0
+    elapsed=4.7s   provider=3.4s   turns=1   cached=1,516 (100% hit)   uncached=2   write 3,803   out=452   cost=$0.0199   tps=95.8
+
+--- llm 14/14 · lineage_attribute · claude claude-sonnet-5-5 · 20261105.005355.227Z-e30d609a ---
+2026-11-04 19:53:55 EST  Calling CLAUDE/sonnet (lineage_attribute)...
+  Completed CLAUDE/claude-sonnet-5-5 (lineage_attribute)  rc=0
+    elapsed=11.8s   provider=10.8s   turns=1   cached=1,516 (100% hit)   uncached=2   write 8,560   out=1,993   cost=$0.0543   tps=168.3

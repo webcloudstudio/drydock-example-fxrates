@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>evidence/prompts/20261105.005246.335Z_fxrates_plan_claude.prompt.md</title>
+<link rel="stylesheet" href="../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>evidence/prompts/20261105.005246.335Z_fxrates_plan_claude.prompt.md</h1><div class="filenav"><a href="../../../index.html">&larr; Report</a><a href="../../../evidence/prompts/20261105.005246.335Z_fxrates_plan_claude.prompt.md">Raw file</a></div></header>
+<article class="doc"><p>&lt;pblock label=&quot;Plan artifact repair&quot; kind=&quot;repair&quot;&gt;</p>
+<h1>Plan Artifact Repair</h1>
+<p>Drydock accepted the Plan response shape but rejected the emitted Blueprint artifact(s) below. Repair only the deterministic defect. Preserve all unrelated content, contracts, headings, decisions, and acceptance assertions byte-for-byte where possible. Preserve valid assertions and the required behavior coverage. Keep a supplied-suite gate as a suite gate; never add vacuous assertions to satisfy a count. Every DECISIONS.json is the sole decision disclosure surface; do not emit Markdown question sections. Each criterion is an isolated script: import or assign every name inside that criterion, including Decimal and rounding constants. Declare every external import and transport inside its AC block. Preserve published text without converting it into an arithmetic oracle. Derive expected row order from fixture data and the declared sort keys, including ties. Server-start criteria use bounded endpoint/port readiness probes and retain diagnostics. For a selection-probe defect, preserve the product, corpus path, selected scope and assertions. Author runner arguments as string literals or literal string bindings; canonical os.path.abspath(&quot;literal-path&quot;) with import os is also supported. Avoid getcwd f-strings, dynamic imports and runtime argument construction. Use only listing flags and count formats the supplied runner implements; never remove the probe.</p>
+<p>Emit each artifact below in exactly this form, and emit no other text:</p>
+<p>=== BEGIN ARTIFACT &lt;FILENAME&gt; === &lt;the complete file body&gt; === END ARTIFACT ===</p>
+<p>The filename appears once, in the opening delimiter. The closing delimiter is the constant token above and never carries a name. Before sending, count opening and closing artifact lines: the counts must match. Finish every body before writing its complete closing line; reserve room for it. The final nonblank line of the response is exactly &#x27;=== END ARTIFACT ===&#x27;, including all trailing equals signs.</p>
+<p>Emit exactly one such block for each of: FEATURE-WebServer.md.</p>
+<p>Repair pass: 1</p>
+<p>Deterministic validation defect: FEATURE-WebServer.md [validation-date]: defines <code>d_route</code> but never calls it; a criterion runs as a script, so write its steps at top level or call each function FEATURE-WebServer.md [validation-amount]: defines <code>a_route</code> but never calls it; a criterion runs as a script, so write its steps at top level or call each function FEATURE-WebServer.md [validation-optional-date]: defines <code>o_route</code> but never calls it; a criterion runs as a script, so write its steps at top level or call each function</p>
+<p>Normative Compass sections. They bind every assertion you write or retain, including one you add to satisfy the defect above.</p>
+<h2>Constraints</h2>
+<ul><li>Implement in Python 3.11 or newer with FastAPI and uvicorn over SQLite.</li><li>Provide an executable named <code>fxrates</code> at the application root, invoked as <code>./fxrates &lt;command&gt;</code>.</li></ul>
+<p><code>fxrates serve</code> runs the server in the foreground and stops cleanly on SIGTERM.</p>
+<ul><li>Read the database location from <code>DATABASE_URL</code>, then <code>DATABASE_PATH</code>, then <code>data/app.db</code>.</li><li>Store rates as the ECB&#x27;s published text; compute with <code>decimal</code>, never with floating point.</li><li>Check a file in full before its first write.</li><li>Tests stub the ECB download; no test opens a network connection.</li><li>Diagnostics go to standard error and are never compared.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not modify, rewrite, regenerate, or substitute any file under <code>sources/</code>.</li><li>Do not read <code>sources/run.sh</code> or any supplied data file from application code. Data reaches the</li></ul>
+<p>database only through <code>fxrates load</code> or <code>fxrates fetch</code>.</p>
+<ul><li>Do not hardcode a rate, a date, a count, or a computed value. Every value comes from a query.</li><li>Do not open a database driver outside the shipped persistence library.</li></ul>
+<h2>Verification Protocol</h2>
+<div class="scroll"><table><thead><tr><th>Story kind</th><th>Command</th><th>Asserts</th></tr></thead><tbody><tr><td>Every behavioral story</td><td><code>sh bin/test.sh</code></td><td>exit <code>0</code></td></tr><tr><td>Terminal story (once, last)</td><td><code>sh sources/run.sh</code></td><td>exit <code>0</code></td></tr></tbody></table></div>
+<p>&lt;!-- drydock:build-write-guardrail:start --&gt;</p>
+<p>Original FEATURE-WebServer.md, in the same form your reply must use: === BEGIN ARTIFACT FEATURE-WebServer.md ===</p>
+<h1>FEATURE: Web Server</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>FastAPI application factory, per-request store access, and shared request validators.</td></tr><tr><td>Depends On</td><td>DATABASE.md</td></tr><tr><td>Provides</td><td>app_server.create_app, app_server.validation</td></tr><tr><td>Consumes</td><td>persistence.open_database, fxrates_app.config.database_dsn</td></tr></tbody></table></div>
+<h2>Questions</h2>
+<ul><li>None.</li></ul>
+<h2>Purpose</h2>
+<p>Stand up the FastAPI application that later stories add endpoints to, and the shared validators that produce status 422 for malformed requests. This story adds no endpoint.</p>
+<h2>Interface</h2>
+<ul><li><code>app_server/main.py</code>: <code>create_app() -&gt; FastAPI</code> and a module-level <code>app = create_app()</code>, served as</li></ul>
+<p><code>uvicorn app_server.main:app</code>. Each call to <code>create_app()</code> returns a new application.</p>
+<ul><li><code>app_server/testing.py</code>: <code>web_client() -&gt; TestClient</code>, which returns</li></ul>
+<p><code>fastapi.testclient.TestClient(create_app())</code>.</p>
+<ul><li>Store access: each request opens the store through <code>open_database(database_dsn())</code> and closes it</li></ul>
+<p>afterwards. Nothing read from the store is cached between requests.</p>
+<ul><li><code>app_server/validation.py</code> exports three annotated types for route parameters. Each works as a path</li></ul>
+<p>or query parameter, because it carries only a validator and no <code>Path</code> or <code>Query</code> marker. A failed validator produces status 422 through FastAPI request validation.</p>
+<ul><li><code>IsoDate</code>: a string matching <code>YYYY-MM-DD</code> that is a real calendar date. <code>2025-02-30</code> and</li></ul>
+<p><code>2025-13-01</code> are refused.</p>
+<ul><li><code>Amount</code>: a string matching <code>[0-9]+(\.[0-9]+)?</code>, kept as given.</li><li><code>OptionalIsoDate</code>: like <code>IsoDate</code>, or <code>None</code>. Use it as <code>start: OptionalIsoDate = None</code>.</li></ul>
+<h2>Database Interface</h2>
+<ul><li>None — persistence is owned by DATABASE.md.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC app-factory ===<br>Intent: create_app returns a fresh FastAPI application on each call, the module-level app is a FastAPI instance, and web_client returns a TestClient. No endpoint is invoked, because endpoints belong to later stories.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from fastapi import FastAPI from fastapi.testclient import TestClient</p>
+<p>from app_server.main import app, create_app from app_server.testing import web_client</p>
+<p>first = create_app() second = create_app() assert isinstance(first, FastAPI) assert isinstance(second, FastAPI) assert first is not second assert isinstance(app, FastAPI)</p>
+<p>client = web_client() assert isinstance(client, TestClient) === END AC app-factory ===</p>
+<p>=== AC validation-date ===<br>Intent: IsoDate accepts real calendar dates, including a leap day, and refuses impossible or malformed dates with 422, as a path parameter. Fixtures are bound once and used on both sides.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from fastapi import FastAPI from fastapi.testclient import TestClient</p>
+<p>from app_server.validation import IsoDate</p>
+<p>probe = FastAPI()</p>
+<p>@probe.get(&quot;/d/{d}&quot;) def d_route(d: IsoDate): return {&quot;d&quot;: d}</p>
+<p>client = TestClient(probe)</p>
+<p>for good in [&quot;2025-01-17&quot;, &quot;2024-02-29&quot;]: response = client.get(f&quot;/d/{good}&quot;) assert response.status_code == 200 assert response.json()[&quot;d&quot;] == good</p>
+<p>for bad in [&quot;2025-02-30&quot;, &quot;2025-13-01&quot;, &quot;2025-02-29&quot;, &quot;2025-1-02&quot;, &quot;20250102&quot;, &quot;abc&quot;]: response = client.get(f&quot;/d/{bad}&quot;) assert response.status_code == 422, bad === END AC validation-date ===</p>
+<p>=== AC validation-amount ===<br>Intent: Amount accepts digits with an optional fractional part and echoes the string as given; it refuses malformed values and a missing required parameter with 422.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from fastapi import FastAPI from fastapi.testclient import TestClient</p>
+<p>from app_server.validation import Amount</p>
+<p>probe = FastAPI()</p>
+<p>@probe.get(&quot;/a&quot;) def a_route(amount: Amount): return {&quot;amount&quot;: amount}</p>
+<p>client = TestClient(probe)</p>
+<p>for good in [&quot;100&quot;, &quot;250.25&quot;, &quot;0&quot;, &quot;0.50&quot;]: response = client.get(&quot;/a&quot;, params={&quot;amount&quot;: good}) assert response.status_code == 200 assert response.json()[&quot;amount&quot;] == good</p>
+<p>for bad in [&quot;abc&quot;, &quot;1.&quot;, &quot;.5&quot;, &quot;-1&quot;, &quot;1e3&quot;, &quot;1,5&quot;, &quot;&quot;]: response = client.get(&quot;/a&quot;, params={&quot;amount&quot;: bad}) assert response.status_code == 422, bad</p>
+<p>assert client.get(&quot;/a&quot;).status_code == 422 === END AC validation-amount ===</p>
+<p>=== AC validation-optional-date ===<br>Intent: OptionalIsoDate may be omitted, passes a valid date through unchanged, and refuses a malformed value with 422 as a query parameter.<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from fastapi import FastAPI from fastapi.testclient import TestClient</p>
+<p>from app_server.validation import OptionalIsoDate</p>
+<p>probe = FastAPI()</p>
+<p>@probe.get(&quot;/o&quot;) def o_route(start: OptionalIsoDate = None, end: OptionalIsoDate = None): return {&quot;start&quot;: start, &quot;end&quot;: end}</p>
+<p>client = TestClient(probe)</p>
+<p>response = client.get(&quot;/o&quot;) assert response.status_code == 200 assert response.json() == {&quot;start&quot;: None, &quot;end&quot;: None}</p>
+<p>start = &quot;2025-01-20&quot; end = &quot;2025-01-24&quot; response = client.get(&quot;/o&quot;, params={&quot;start&quot;: start, &quot;end&quot;: end}) assert response.status_code == 200 assert response.json() == {&quot;start&quot;: start, &quot;end&quot;: end}</p>
+<p>for bad in [&quot;2025-01-31-x&quot;, &quot;2025-02-30&quot;, &quot;nope&quot;]: assert client.get(&quot;/o&quot;, params={&quot;start&quot;: bad}).status_code == 422, bad assert client.get(&quot;/o&quot;, params={&quot;end&quot;: bad}).status_code == 422, bad === END AC validation-optional-date ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Do not add any endpoint in this story.</li><li>Do not cache data read from the store between requests.</li><li>Do not open a database driver directly; use <code>open_database</code>.</li></ul>
+<p>=== END ARTIFACT === &lt;/pblock&gt;</p></article>
+</main>
+</body>
+</html>

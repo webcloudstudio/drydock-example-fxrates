@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_init_command.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_init_command.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_init_command.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;``fxrates init``: creates a missing store, repeats safely, and never removes stored rates.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from cli import registry
+from cli.errors import EXIT_OK, EXIT_OPERATIONAL, EXIT_USAGE
+from cli.testing import cli_runner
+from fxrates_app.config import database_dsn
+from persistence import open_database
+
+
+def _store_rates(dsn: str, rows: list[tuple[str, str, str]]) -&gt; None:
+    db = open_database(dsn)
+    try:
+        for day, currency, rate in rows:
+            db.rates.replace_rate(date=day, currency=currency, rate=rate)
+    finally:
+        db.close()
+
+
+def _read_rates(dsn: str) -&gt; list[tuple[str, str, str]]:
+    db = open_database(dsn)
+    try:
+        return [(row.date, row.currency, row.rate) for row in db.rates.list_all()]
+    finally:
+        db.close()
+
+
+def test_init_is_registered_as_a_command() -&gt; None:
+    assert registry.lookup(&quot;init&quot;) is not None
+
+
+def test_init_on_missing_nested_store_exits_zero_with_empty_stdout(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    target = tmp_path / &quot;nested&quot; / &quot;inner&quot; / &quot;init.db&quot;
+    database_env(url=str(target))
+    assert not target.exists()
+
+    code, out, _ = cli_runner(&quot;init&quot;)
+
+    assert code == EXIT_OK
+    assert out == &quot;&quot;
+    assert target.is_file()
+
+
+def test_init_store_accepts_a_rate_round_trip(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;app.db&quot;))
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+
+    _store_rates(database_dsn(), [(&quot;2999-01-02&quot;, &quot;ZZA&quot;, &quot;0.943&quot;)])
+
+    assert _read_rates(database_dsn()) == [(&quot;2999-01-02&quot;, &quot;ZZA&quot;, &quot;0.943&quot;)]
+
+
+def test_init_creates_the_store_at_the_default_location_when_unset(
+    database_env: Callable[..., None], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -&gt; None:
+    database_env()
+    monkeypatch.chdir(tmp_path)
+
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+    assert (tmp_path / &quot;data&quot; / &quot;app.db&quot;).is_file()
+
+
+def test_second_init_succeeds_and_keeps_every_stored_rate(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;repeat.db&quot;))
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+    seeded = [(&quot;2999-02-03&quot;, &quot;ZZA&quot;, &quot;1.0393&quot;), (&quot;2999-02-03&quot;, &quot;ZZB&quot;, &quot;160.30&quot;), (&quot;2999-02-04&quot;, &quot;ZZA&quot;, &quot;7.5&quot;)]
+    _store_rates(database_dsn(), seeded)
+
+    code, out, _ = cli_runner(&quot;init&quot;)
+
+    assert code == EXIT_OK
+    assert out == &quot;&quot;
+    assert _read_rates(database_dsn()) == sorted(seeded)
+
+
+def test_init_applied_many_times_is_idempotent(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;many.db&quot;))
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+    seeded = [(&quot;2999-03-01&quot;, &quot;ZZA&quot;, &quot;2.5&quot;)]
+    _store_rates(database_dsn(), seeded)
+
+    for _ in range(3):
+        assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+
+    assert _read_rates(database_dsn()) == seeded
+
+
+def test_init_on_a_store_with_no_rates_leaves_it_empty(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;empty.db&quot;))
+
+    assert cli_runner(&quot;init&quot;)[0] == EXIT_OK
+    assert _read_rates(database_dsn()) == []
+
+
+def test_opening_an_uninitialized_store_does_not_create_tables(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;never.db&quot;))
+
+    db = open_database(database_dsn())
+    try:
+        with pytest.raises(Exception):
+            db.rates.list_all()
+    finally:
+        db.close()
+
+
+def test_init_with_extra_arguments_is_a_usage_error(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    database_env(path=str(tmp_path / &quot;usage.db&quot;))
+
+    code, out, _ = cli_runner(&quot;init&quot;, &quot;--force&quot;)
+
+    assert code == EXIT_USAGE
+    assert out == &quot;&quot;
+    assert not (tmp_path / &quot;usage.db&quot;).exists()
+
+
+def test_init_fails_with_operational_code_when_parent_is_a_file(
+    database_env: Callable[..., None], tmp_path: Path
+) -&gt; None:
+    blocker = tmp_path / &quot;blocker&quot;
+    blocker.write_text(&quot;not a directory&quot;, encoding=&quot;utf-8&quot;)
+    database_env(path=str(blocker / &quot;app.db&quot;))
+
+    code, out, _ = cli_runner(&quot;init&quot;)
+
+    assert code == EXIT_OPERATIONAL
+    assert out == &quot;&quot;
+</pre></article>
+</main>
+</body>
+</html>

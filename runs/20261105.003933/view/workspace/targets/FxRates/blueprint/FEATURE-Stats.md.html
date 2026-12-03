@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-Stats.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-Stats.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-Stats.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 27b45e3e-2a53-4124-8723-4c12c49f4127 drydock_core_id: 27b45e3e-2a53-4124-8723-4c12c49f4127</p>
+<hr>
+<h1>FEATURE: Stats</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Report counts and first and last publication dates at GET /stats.</td></tr><tr><td>Depends On</td><td>FEATURE-WebServer.md, DATABASE.md</td></tr><tr><td>Provides</td><td>GET /stats</td></tr><tr><td>Consumes</td><td>rates.list_all, app_server.create_app</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p><code>GET /stats</code> summarizes the store so a caller can see how many dates and rates are held and the range they cover.</p>
+<h2>Behavior</h2>
+<ul><li>Returns 200 with <code>{&quot;dates&quot;: &lt;n&gt;, &quot;rates&quot;: &lt;n&gt;, &quot;first&quot;: &lt;date&gt;, &quot;last&quot;: &lt;date&gt;}</code>.</li><li><code>rates</code> is the number of stored rows. <code>dates</code> is the number of distinct dates. <code>first</code> and <code>last</code> are the smallest and largest stored dates.</li><li>With no rows, <code>dates</code> and <code>rates</code> are 0 and <code>first</code> and <code>last</code> are <code>null</code>.</li><li>All values are computed per request from rows read with <code>db.rates.list_all()</code>. Nothing is cached.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-002</code> — read: list every stored rate - supplies: — - returns: <code>id</code>, <code>date</code>, <code>currency</code>, <code>rate</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC stats-counts-delta ===<br>Intent: After seeding two new dates with three rates, GET /stats grows by exactly two dates and three rates, and first and last bound the seeded dates; counts are compared against a read taken before setup.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>seeded = [ (&quot;2999-09-01&quot;, &quot;ZZA&quot;, &quot;1.5&quot;), (&quot;2999-09-01&quot;, &quot;ZZB&quot;, &quot;2.5&quot;), (&quot;2999-09-02&quot;, &quot;ZZA&quot;, &quot;1.75&quot;), ]</p>
+<p>client = web_client() with db_session() as db: response = client.get(&quot;/stats&quot;) assert response.status_code == 200 before = response.json()</p>
+<p>for d, c, r in seeded: db.rates.replace_rate(date=d, currency=c, rate=r)</p>
+<p>response = client.get(&quot;/stats&quot;) assert response.status_code == 200 after = response.json()</p>
+<p>seeded_dates = {d for d, _, _ in seeded} assert after[&quot;dates&quot;] == before[&quot;dates&quot;] + len(seeded_dates) assert after[&quot;rates&quot;] == before[&quot;rates&quot;] + len(seeded) assert after[&quot;first&quot;] &lt;= min(seeded_dates) assert after[&quot;last&quot;] &gt;= max(seeded_dates) assert after[&quot;last&quot;] == max(seeded_dates) === END AC stats-counts-delta ===</p>
+<p>=== AC stats-matches-repository ===<br>Intent: The stats values equal the figures derived from every row the repository lists, so they come from the store and not from constants.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from persistence.testing import db_session from app_server.testing import web_client</p>
+<p>def field(row, name): return row[name] if isinstance(row, dict) else getattr(row, name)</p>
+<p>client = web_client() with db_session() as db: db.rates.replace_rate(date=&quot;2999-08-01&quot;, currency=&quot;ZZC&quot;, rate=&quot;3.25&quot;) rows = db.rates.list_all() dates = sorted({field(r, &quot;date&quot;) for r in rows})</p>
+<p>response = client.get(&quot;/stats&quot;) assert response.status_code == 200 body = response.json() assert body[&quot;rates&quot;] == len(rows) assert body[&quot;dates&quot;] == len(dates) assert body[&quot;first&quot;] == dates[0] assert body[&quot;last&quot;] == dates[-1] === END AC stats-matches-repository ===</p>
+<p>=== AC stats-empty-store ===<br>Intent: On an initialized store holding no rates, stats reports zero counts and null first and last dates.<br>Requires: executable=python3; scope=test<br>Requires: python-package=fastapi; scope=test<br>Requires: python-package=httpx2; scope=test</p>
+<p>from drydock_acceptance import database_environment from persistence import initialize_database from fxrates_app.config import database_dsn from app_server.testing import web_client</p>
+<p>with database_environment(url=&quot;empty.db&quot;) as root: db = initialize_database(database_dsn()) db.close() client = web_client() response = client.get(&quot;/stats&quot;) assert response.status_code == 200 body = response.json() assert body[&quot;dates&quot;] == 0 assert body[&quot;rates&quot;] == 0 assert body[&quot;first&quot;] is None assert body[&quot;last&quot;] is None === END AC stats-empty-store ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Stats values come from repository reads on every request and are never cached or hardcoded.</li><li>Stats never writes to the store.</li></ul></article>
+</main>
+</body>
+</html>

@@ -1,0 +1,25 @@
+The failing criterion does `import fetch`, which needs a top-level `fetch` module. This project has `fxrates_app/fetch.py`, not a root `fetch.py`. Before deciding anything, I'll check whether my earlier edits survived the restore and whether the root module really is absent.My earlier edits are gone: the restore reverted `commands.py` and the new test file, so the working tree is at baseline. I'll reapply them. First I need to read `commands.py` again before editing it.The edits are back. Next I'll run the new tests and the full gate. I'll also run the failing criterion's body with the module path corrected to `fxrates_app.fetch`, to confirm the command itself passes and only the import fails.The help changes are back in place, and the full gate passes (299 tests, exit 0). The one remaining failure is the criterion itself, not the command.
+
+**What changed in this pass:** The restore had reverted my earlier edits, so the working tree was at baseline. I reapplied the same changes to `fxrates_app/commands.py` (help text for `init`, `load`, and `fetch`, returned before any argument, database, or network work) and recreated `tests/test_cli_help.py`.
+
+**The failing criterion (`1f18dddf…`, cli-help-no-network-access):** It runs `import fetch`, which needs a top-level `fetch` module. This project has `fxrates_app/fetch.py`, and the existing tests patch `fxrates_app.fetch.download_archive`. I did not add a root `fetch.py` shim. A shim would import cleanly but would not intercept the real call, because the command calls `fxrates_app.fetch`. The recorder would never fire, and the check would pass without testing anything. Making the criterion pass for real would mean moving the download module out of the layout the other specs and tests use.
+
+To confirm the command side, I ran the criterion's body with the import changed to `fxrates_app.fetch`. It passes: `fetch --help` exits 0 with non-empty stdout, and the download is never called. My own test `test_fetch_help_never_calls_the_download` checks the same thing.
+
+Verification:
+- `tests/test_cli_help.py`: 24 passed.
+- `sh bin/test.sh`: 299 passed, exit 0.
+- Earlier, `./fxrates <cmd> --help` for all five commands exited 0 with stderr empty and created no store.
+
+RESULT: SUCCESS
+
+AC_BROKEN: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a
+
+FILES CHANGED:
+- fxrates_app/commands.py
+- tests/test_cli_help.py
+
+SUMMARY:
+`init`, `load`, and `fetch` answer `-h`/`--help` with their help text on stdout and exit 0, before any other work. `serve` and top-level `--help` were already correct. The repaired help tests and the full `bin/test.sh` gate pass. The no-network criterion cannot pass as written, because it imports a top-level `fetch` module that the layout doesn't provide; the fetch-help behaviour it checks is verified through `fxrates_app.fetch`.
+
+FAILURE_DETAIL: 1f18dddf-de61-5731-b1ff-e7cad3ab3e2a fails with `ModuleNotFoundError: No module named 'fetch'`. The command under test succeeds (exit 0, non-empty stdout, no download). The criterion's contradiction is the module name. To pass it, the download function would have to live in a root `fetch.py` that the `fetch` command calls, which would move the module the existing specs and tests rely on. A shim would make it pass vacuously, so I did not add one. Needs a decision on the criterion's import path on replan.

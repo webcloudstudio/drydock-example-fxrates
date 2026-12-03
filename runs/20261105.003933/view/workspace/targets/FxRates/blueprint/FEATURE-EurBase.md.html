@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-EurBase.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-EurBase.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-EurBase.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 167327e2-3317-4ec4-9e71-e5383b6b323b drydock_core_id: 167327e2-3317-4ec4-9e71-e5383b6b323b</p>
+<hr>
+<h1>FEATURE: EUR Base</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Provide exact cross-rate computation between any two currencies with EUR as the implicit base of 1.</td></tr><tr><td>Depends On</td><td>FEATURE-EffectiveDate.md, DATABASE.md</td></tr><tr><td>Provides</td><td>rates.cross_rate</td></tr><tr><td>Consumes</td><td>rates.effective_date, rates.list_by_date</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Every stored rate is units of a currency per euro, and EUR itself has the implicit rate 1. The conversion route needs the exact ratio between any two currencies on the effective date. This feature owns that arithmetic so rounding happens only at the output boundary.</p>
+<h2>Interface</h2>
+<ul><li>Module: <code>fxrates_app/crossrate.py</code>.</li><li><code>RateNotFound</code> is an exception class raised when the rates cannot be determined.</li><li><code>CrossRate</code> is an immutable record with the fields <code>date</code> (effective date string), <code>from_rate</code> (Decimal), <code>to_rate</code> (Decimal), and <code>ratio</code> (Decimal, equal to <code>to_rate / from_rate</code>, unrounded).</li><li><code>cross_rate(db, from_code, to_code, date)</code> returns a <code>CrossRate</code>. <code>date</code> is a requested date string, or <code>None</code> for the latest publication.</li></ul>
+<h2>Behavior</h2>
+<ul><li>The effective date comes from <code>rates.effective_date(db, date)</code>. When it is <code>None</code>, raise <code>RateNotFound</code>.</li><li>Rates on the effective date are read through <code>db.rates.list_by_date(date=effective)</code> and parsed with <code>Decimal(stored_text)</code>. Floating point is never used.</li><li><code>EUR</code> has the implicit rate <code>Decimal(1)</code> and need not be stored. Any other currency with no rate on the effective date raises <code>RateNotFound</code>.</li><li>When <code>from_code</code> equals <code>to_code</code> the ratio is exactly 1, for EUR and for any currency that has a rate.</li><li>The ratio is computed with the <code>decimal</code> module at a precision high enough that rounding to six decimals and the product with an amount are exact for ECB data. No rounding is applied here; the caller rounds half to even at the output boundary.</li></ul>
+<h2>Database Interface</h2>
+<ul><li><code>FEATURE-RATE-003</code> — read: list the rates published on a date - supplies: <code>date</code> - returns: <code>id</code>, <code>date</code>, <code>currency</code>, <code>rate</code></li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC eur-base-ratio ===<br>Intent: The ratio is rate(to) divided by rate(from) computed exactly from stored text, and the returned rates and effective date are the ones read from the store; a non-terminating ratio checks the precision to twelve places.<br>Requires: executable=python3; scope=test</p>
+<p>from decimal import Decimal, localcontext from persistence.testing import db_session from fxrates_app.crossrate import cross_rate</p>
+<p>published = &quot;2995-02-09&quot; requested = &quot;2995-02-10&quot; stored = {&quot;ZZA&quot;: &quot;3&quot;, &quot;ZZB&quot;: &quot;5.5&quot;}</p>
+<p>with db_session() as db: for code, text in stored.items(): db.rates.replace_rate(date=published, currency=code, rate=text)</p>
+<p>result = cross_rate(db, &quot;ZZA&quot;, &quot;ZZB&quot;, requested) assert result.date == published assert isinstance(result.ratio, Decimal) assert result.from_rate == Decimal(stored[&quot;ZZA&quot;]) assert result.to_rate == Decimal(stored[&quot;ZZB&quot;])</p>
+<p>with localcontext() as ctx: ctx.prec = 60 want = Decimal(stored[&quot;ZZB&quot;]) / Decimal(stored[&quot;ZZA&quot;]) places = Decimal(&quot;1e-12&quot;) assert result.ratio.quantize(places) == want.quantize(places) === END AC eur-base-ratio ===</p>
+<p>=== AC eur-base-implicit-one ===<br>Intent: EUR is the base with an implicit rate of 1 in either direction, so converting from EUR gives the other rate and converting to EUR gives its reciprocal.<br>Requires: executable=python3; scope=test</p>
+<p>from decimal import Decimal, localcontext from persistence.testing import db_session from fxrates_app.crossrate import cross_rate</p>
+<p>published = &quot;2995-03-09&quot; code = &quot;ZZA&quot; text = &quot;4&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=published, currency=code, rate=text)</p>
+<p>out = cross_rate(db, &quot;EUR&quot;, code, published) assert out.from_rate == Decimal(1) assert out.to_rate == Decimal(text) assert out.ratio == Decimal(text) / Decimal(1)</p>
+<p>back = cross_rate(db, code, &quot;EUR&quot;, published) assert back.from_rate == Decimal(text) assert back.to_rate == Decimal(1) with localcontext() as ctx: ctx.prec = 60 want = Decimal(1) / Decimal(text) places = Decimal(&quot;1e-12&quot;) assert back.ratio.quantize(places) == want.quantize(places) === END AC eur-base-implicit-one ===</p>
+<p>=== AC eur-base-same-currency ===<br>Intent: Identical from and to currencies give an exact ratio of 1, both for EUR and for a stored currency.<br>Requires: executable=python3; scope=test</p>
+<p>from decimal import Decimal from persistence.testing import db_session from fxrates_app.crossrate import cross_rate</p>
+<p>published = &quot;2995-04-09&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=published, currency=&quot;ZZA&quot;, rate=&quot;7.123&quot;)</p>
+<p>same_stored = cross_rate(db, &quot;ZZA&quot;, &quot;ZZA&quot;, published) assert same_stored.ratio == Decimal(1)</p>
+<p>same_base = cross_rate(db, &quot;EUR&quot;, &quot;EUR&quot;, published) assert same_base.ratio == Decimal(1) === END AC eur-base-same-currency ===</p>
+<p>=== AC eur-base-not-found ===<br>Intent: A non-EUR currency with no rate on the effective date, and a date before every publication, each raise RateNotFound, which the route maps to 404.<br>Requires: executable=python3; scope=test</p>
+<p>from persistence.testing import db_session from fxrates_app.crossrate import cross_rate, RateNotFound</p>
+<p>published = &quot;2995-05-09&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=published, currency=&quot;ZZA&quot;, rate=&quot;2&quot;)</p>
+<p>for from_code, to_code in [(&quot;ZZA&quot;, &quot;ZZQ&quot;), (&quot;ZZQ&quot;, &quot;ZZA&quot;), (&quot;EUR&quot;, &quot;ZZQ&quot;)]: try: cross_rate(db, from_code, to_code, published) except RateNotFound: pass else: raise AssertionError((from_code, to_code))</p>
+<p>try: cross_rate(db, &quot;ZZA&quot;, &quot;EUR&quot;, &quot;1900-01-01&quot;) except RateNotFound: pass else: raise AssertionError(&quot;no publication&quot;) === END AC eur-base-not-found ===</p>
+<p>=== AC eur-base-latest ===<br>Intent: A date of None uses the latest publication, here a newer fixture date whose rates differ from an older date&#x27;s so the wrong choice would change the ratio.<br>Requires: executable=python3; scope=test</p>
+<p>from decimal import Decimal from persistence.testing import db_session from fxrates_app.crossrate import cross_rate</p>
+<p>older = &quot;2995-06-01&quot; newer = &quot;2995-06-02&quot;</p>
+<p>with db_session() as db: db.rates.replace_rate(date=older, currency=&quot;ZZA&quot;, rate=&quot;2&quot;) db.rates.replace_rate(date=newer, currency=&quot;ZZA&quot;, rate=&quot;8&quot;)</p>
+<p>out = cross_rate(db, &quot;EUR&quot;, &quot;ZZA&quot;, None) assert out.date == newer assert out.ratio == Decimal(&quot;8&quot;) === END AC eur-base-latest ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Use the <code>decimal</code> module only; never use floating point for rates or ratios.</li><li>Apply no rounding in this module; rounding belongs to the caller at the output boundary.</li><li>Reach the store only through <code>db.rates.&lt;operation&gt;(...)</code>; write no SQL.</li><li>Do not hardcode a rate, a date, or a computed value.</li></ul></article>
+</main>
+</body>
+</html>

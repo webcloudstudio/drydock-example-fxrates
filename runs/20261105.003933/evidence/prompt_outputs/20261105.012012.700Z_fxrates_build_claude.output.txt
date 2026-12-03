@@ -1,0 +1,43 @@
+I'll start by inspecting the build directory and the existing files.The `ecb` package doesn't exist yet, and there's already a `cli/` package with registry and commands. I'll read the existing code the init command depends on.The registry has no commands yet, so `init` must be registered. Next I'll read the persistence layer, the existing tests, and the ECB source headers.The acceptance criteria import `drydock_acceptance`, which lives in the store plugin directory. I'll check how that plugin is wired and what `_initialize_schema` does before writing anything.Two things to confirm before writing: how `open_driver` parses a DSN (so init can create the parent directory), and whether the driver creates missing parents itself.The SQLite driver already creates the parent directory on open, so init mainly needs the handler and registration. Before changing anything I'll record the baseline test result.Baseline is 67 passing tests. The store is provisioned per run, so I'll write the parser first, then init, then tests.Next, the `init` command handler and its registration.The `cli/__init__.py` edit needs a Read first, so I'll read it and then add the registration at the bottom of the module.Now the tests. The parser tests mirror the declared acceptance assertions and add the finer rule-by-rule cases. Each test reads back return values or exit codes, not stdout text.One test name is misleading, so I'll fix it before running anything.Next, the init tests. They run through `cli_runner` and read the store back through the public `open_database` interface.I left a meaningless line in the idempotence test. I'll replace it with a real seeded-then-repeated check.Now I'll run the full suite, including the new tests.All 120 tests pass. Drydock runs the declared acceptance assertions itself, so I'll also run those assertion bodies verbatim from outside the application tree, with the harness plugin on the path.All seven declared assertions pass. As a last check I'll run the real `fxrates` executable against a scratch store, then confirm the working tree holds only the intended changes.Both stories are implemented and verified: `fxrates init` (init-command) and the ECB history parser (ecb-parser). The full suite passes (120 tests, up from 67), and all seven declared acceptance assertions pass when run verbatim.
+
+**What changed**
+- `ecb/parser.py`, `ecb/__init__.py`: new `parse_history(text)` returning `History(entries, dates)`, plus `RejectedFile`. It validates the whole text before returning, keeps rate text verbatim, and uses `Decimal` only for the zero check.
+- `fxrates_app/commands.py`: the `init` handler calls `initialize_database(database_dsn())`, closes the result, prints nothing, and returns 0. Store failures become an operational error (exit 1); extra arguments are a usage error (exit 2).
+- `cli/__init__.py`: registers the application commands at import, so both `main` and `cli_runner` see `init`.
+- `tests/test_ecb_parser.py`, `tests/test_init_command.py`: new tests. They read results back through the public interface (return values, exit codes, stored rows).
+
+**Verification run**
+- `pytest -q`: 120 passed.
+- The seven acceptance assertions (init-creates-store, init-repeat-preserves, open-does-not-initialize, parse-valid-verbatim, parse-header-only, parse-rejects-invalid, parse-supplied-files): all pass.
+- `./fxrates init` against a scratch store: exit 0, then exit 0 on a repeat; `./fxrates init extra`: exit 2.
+- I did not run `sources/run.sh` (outside this block's scope) and did not commit.
+
+**Choices I made**
+- Registration lives in `cli/__init__.py` because the registry must be populated before `main` parses and `cli_runner` imports that module. It means the CLI package imports `fxrates_app.commands`.
+- The parser also rejects a header that repeats a currency code. The spec didn't cover this, and a repeat would produce duplicate `(date, currency)` entries that break the store's unique key.
+- A data row's trailing empty field is ignored without being checked. Only the field count is enforced.
+
+**Not verified**
+- That `init` creates the two indexes. Checking that would mean opening the SQLite file outside the shipped persistence library, which the guardrails forbid. The schema script is the only source of the indexes, and the store operations work against it.
+
+BLOCKERS: none.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-EcbParser.md","severity":"Low","subject":"Duplicate currency code in header","decision":"The spec did not address a header that repeats a currency code. I reject the file, because the repeat would produce duplicate (date, currency) entries that violate the store's unique key. Is that acceptable?"}]
+</blueprint-decisions>
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- cli/__init__.py
+- ecb/__init__.py
+- ecb/parser.py
+- fxrates_app/commands.py
+- tests/test_ecb_parser.py
+- tests/test_init_command.py
+
+SUMMARY:
+Implemented `fxrates init` (create missing tables and indexes via `persistence.initialize_database`, preserve data, silent on success, exit 0; extra arguments are a usage error with exit 2; store failures exit 1) and `ecb.parse_history` (full-text validation before any return, verbatim rate text, `RejectedFile` for every rule violation, `History(entries, dates)` result). The suite passes at 120 tests, and the seven declared acceptance assertions pass when run verbatim. Index creation is not directly verified, because checking it requires a driver outside the persistence library.
+
+BLOCKERS:
+- none

@@ -1,0 +1,47 @@
+I'll start by checking the build directory's current state and the existing files.The app already has most of the pieces. I'll read the HTTP layer, the services this block depends on, and the existing tests.Most of the stack already exists. `/rates/latest` and `/convert` are missing, and the per-request store is already in place for serve-visibility. Next I'll check the test conventions and the generated row shape.I have what I need. The plan:
+
+- **`/rates/latest`**: add a `latest()` to `daily.py` that reuses the existing publication body, and register the route before `/rates/{date}`.
+- **`/convert`**: add a `fxrates_app/convert.py` service that does the decimal arithmetic on top of `cross_rate`, plus a route.
+- **serve-visibility**: the per-request store already satisfies this, so I'll add a test that proves it rather than change code.
+
+I'll start with the service modules.Now the conversion service, the new routes, and the route registration order.Next, tests for the three stories. They read back through the HTTP interface, following the existing `test_http_routes.py` pattern.I made a path mistake. The first Write put `test_rates_latest.py` under `build/FxRates/tests/`, outside the authorized `application/` directory. I'll confirm that file is the one I just wrote, then remove it and recreate it in the correct location.
+
+I also spotted a wrong expectation in `test_convert.py`: 12.345 is an exact tie, and half-to-even rounds it to 12.34, not 12.35.The stray file is the one I just wrote (`?? tests/test_rates_latest.py`, created at 21:23 by this session). I'll remove it and fix the tie expectation, then recreate the test file in the authorized directory.Now I'll recreate `test_rates_latest.py` in the authorized `application/tests/` directory.Next, the serve-visibility test. It loads through the real CLI and reads `/stats` and `/currencies` over HTTP, the same flow as the blueprint's acceptance check.Now I'll run the full project suite with the declared runner, `pytest -q`, inside `.venv`.267 pass. The one failure is an existing guard test that pins the set of documented endpoints to the ones declared before this block. This block legitimately adds `/rates/latest` and `/convert`, so the guard needs updating. I'll read it first.Now the full suite again, through the declared runner `sh bin/test.sh`, which the verification protocol requires.The declared runner passes: 268 tests, exit 0. Before reporting I'll confirm that only the intended files changed in the build directory.The three stories for block 10 are built and the project suite passes: 268 tests, exit 0, run through `sh bin/test.sh`.
+
+- **serve-visibility**: the existing code already opens a fresh store per request, so no production change was needed. I added tests that load through the CLI and read `/stats` and `/currencies` back over HTTP on the same client.
+- **rates-latest**: added `GET /rates/latest`, registered before `/rates/{date}`. It returns the newest publication with `"requested": "latest"`, and 404 on an empty store.
+- **convert-amount**: added `GET /convert` with the service in the new `fxrates_app/convert.py`. Rates use `decimal`: `rate` is rounded half to even to six places, and `result` is computed from the stored rates and rounded half to even to two places.
+
+Choices I made:
+- `/convert` returns 404 for an unknown currency or a date before every publication, and 422 for a missing parameter, a malformed amount or a malformed date. These follow the spec.
+- An existing guard test, `tests/test_app_factory.py`, pinned the documented endpoints to the set from earlier blocks. I added the two new paths to it, since this block declares them.
+
+Mistake to flag: my first test file was written to `build/FxRates/tests/` instead of the authorized `application/tests/`. I deleted that stray file, confirmed it was mine, and recreated it in the correct place. No other path outside the authorized directory was touched.
+
+I did not run `sh sources/run.sh`, because it is the terminal-story check and this block is not terminal. I also did not run the spec's acceptance blocks directly. My tests cover the same cases with the same expected values, and Drydock runs the declared checks itself.
+
+Changed in the application directory:
+- `app_server/routes.py`
+- `fxrates_app/daily.py`
+- `tests/test_app_factory.py`
+- new: `fxrates_app/convert.py`
+- new: `tests/test_convert.py`
+- new: `tests/test_rates_latest.py`
+- new: `tests/test_load_visibility.py`
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- app_server/routes.py
+- fxrates_app/daily.py
+- fxrates_app/convert.py
+- tests/test_app_factory.py
+- tests/test_convert.py
+- tests/test_rates_latest.py
+- tests/test_load_visibility.py
+
+SUMMARY:
+Added GET /rates/latest (registered before /rates/{date}) and GET /convert with exact decimal half-to-even rounding and the specified 404/422 contract. serve-visibility is satisfied by the existing per-request store; covered by new tests that load via the CLI and re-read over HTTP. `sh bin/test.sh` exits 0 with 268 tests passing. The endpoint guard test was updated to include the two new declared paths.
+
+BLOCKERS:
+- none

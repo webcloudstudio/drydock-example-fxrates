@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_ecb_parser.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_ecb_parser.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_ecb_parser.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;ecb.parse_history: valid files parse verbatim; any rule violation rejects the whole file.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import csv
+import io
+from pathlib import Path
+
+import pytest
+
+from ecb import History, RejectedFile, parse_history
+
+ROOT = Path(__file__).resolve().parent.parent
+SUPPLIED_VALID = ROOT / &quot;sources&quot; / &quot;eurofxref-hist_2025-01.csv&quot;
+SUPPLIED_BAD = ROOT / &quot;sources&quot; / &quot;eurofxref-hist_bad.csv&quot;
+
+GOOD_HEADER = [&quot;Date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;]
+GOOD_ROW = [&quot;2025-02-04&quot;, &quot;1.0345&quot;, &quot;160.12&quot;, &quot;&quot;]
+
+
+def build(header: list[str], rows: list[list[str]]) -&gt; str:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator=&quot;\n&quot;)
+    writer.writerow(header)
+    for row in rows:
+        writer.writerow(row)
+    return buffer.getvalue()
+
+
+# --- valid files -----------------------------------------------------------------------------
+
+
+def test_every_non_na_value_becomes_an_entry_with_text_kept_verbatim() -&gt; None:
+    text = build(
+        [&quot;Date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;GBP&quot;, &quot;&quot;],
+        [[&quot;2025-01-30&quot;, &quot;1.0400&quot;, &quot;160.30&quot;, &quot;N/A&quot;, &quot;&quot;]],
+    )
+
+    result = parse_history(text)
+
+    assert result.entries == [
+        (&quot;2025-01-30&quot;, &quot;USD&quot;, &quot;1.0400&quot;),
+        (&quot;2025-01-30&quot;, &quot;JPY&quot;, &quot;160.30&quot;),
+    ]
+
+
+def test_na_value_produces_no_entry() -&gt; None:
+    text = build([&quot;Date&quot;, &quot;USD&quot;, &quot;&quot;], [[&quot;2025-01-30&quot;, &quot;N/A&quot;, &quot;&quot;]])
+
+    result = parse_history(text)
+
+    assert result.entries == []
+
+
+def test_dates_counts_only_dates_with_at_least_one_rate() -&gt; None:
+    text = build(
+        [&quot;Date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;],
+        [
+            [&quot;2025-01-30&quot;, &quot;1.0&quot;, &quot;N/A&quot;, &quot;&quot;],
+            [&quot;2025-01-29&quot;, &quot;N/A&quot;, &quot;N/A&quot;, &quot;&quot;],
+            [&quot;2025-01-28&quot;, &quot;N/A&quot;, &quot;161.5&quot;, &quot;&quot;],
+        ],
+    )
+
+    result = parse_history(text)
+
+    assert result.dates == 2
+    assert len(result.entries) == 2
+
+
+def test_header_only_file_is_valid_with_no_entries_and_no_dates() -&gt; None:
+    result = parse_history(build([&quot;Date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;], []))
+
+    assert result.entries == []
+    assert result.dates == 0
+
+
+def test_header_without_trailing_comma_is_accepted() -&gt; None:
+    text = build([&quot;Date&quot;, &quot;USD&quot;], [[&quot;2025-01-30&quot;, &quot;1.0&quot;]])
+
+    assert parse_history(text).entries == [(&quot;2025-01-30&quot;, &quot;USD&quot;, &quot;1.0&quot;)]
+
+
+def test_trailing_empty_field_is_ignored_in_header_and_rows() -&gt; None:
+    text = build(GOOD_HEADER, [[&quot;2025-02-04&quot;, &quot;1.0345&quot;, &quot;160.12&quot;, &quot;&quot;]])
+
+    assert parse_history(text).entries == [
+        (&quot;2025-02-04&quot;, &quot;USD&quot;, &quot;1.0345&quot;),
+        (&quot;2025-02-04&quot;, &quot;JPY&quot;, &quot;160.12&quot;),
+    ]
+
+
+def test_returned_object_exposes_entries_and_dates() -&gt; None:
+    result = parse_history(build(GOOD_HEADER, [GOOD_ROW]))
+
+    assert isinstance(result, History)
+    assert result.dates == 1
+
+
+def test_supplied_january_file_matches_its_own_non_na_cells() -&gt; None:
+    text = SUPPLIED_VALID.read_text(encoding=&quot;utf-8&quot;)
+    rows = list(csv.reader(io.StringIO(text)))
+    header = rows[0]
+    expected = set()
+    dates = set()
+    for row in rows[1:]:
+        for index in range(1, len(header)):
+            if header[index] and row[index] != &quot;N/A&quot;:
+                expected.add((row[0], header[index], row[index]))
+                dates.add(row[0])
+
+    result = parse_history(text)
+
+    assert set(result.entries) == expected
+    assert len(result.entries) == len(expected)
+    assert result.dates == len(dates)
+
+
+def test_supplied_january_file_has_22_dates_and_176_rates() -&gt; None:
+    result = parse_history(SUPPLIED_VALID.read_text(encoding=&quot;utf-8&quot;))
+
+    assert result.dates == 22
+    assert len(result.entries) == 176
+    assert all(currency != &quot;HRK&quot; for _, currency, _ in result.entries)
+
+
+def test_supplied_bad_file_is_rejected_as_a_whole() -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(SUPPLIED_BAD.read_text(encoding=&quot;utf-8&quot;))
+
+
+# --- header rules ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    &quot;header&quot;,
+    [
+        [&quot;Day&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;],
+        [&quot;date&quot;, &quot;USD&quot;, &quot;JPY&quot;, &quot;&quot;],
+        [&quot;Date&quot;, &quot;usd&quot;, &quot;JPY&quot;, &quot;&quot;],
+        [&quot;Date&quot;, &quot;USDX&quot;, &quot;JPY&quot;, &quot;&quot;],
+        [&quot;Date&quot;, &quot;US&quot;, &quot;JPY&quot;, &quot;&quot;],
+        [&quot;Date&quot;, &quot;USD&quot;, &quot;&quot;, &quot;JPY&quot;],
+        [&quot;Date&quot;, &quot;USD&quot;, &quot;USD&quot;, &quot;&quot;],
+    ],
+    ids=[
+        &quot;wrong first field&quot;,
+        &quot;lowercase first field&quot;,
+        &quot;lowercase currency&quot;,
+        &quot;four letter currency&quot;,
+        &quot;two letter currency&quot;,
+        &quot;empty middle currency&quot;,
+        &quot;repeated currency&quot;,
+    ],
+)
+def test_invalid_header_is_rejected(header: list[str]) -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(build(header, [GOOD_ROW]))
+
+
+def test_empty_text_is_rejected() -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(&quot;&quot;)
+
+
+# --- row rules -------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    &quot;row&quot;,
+    [
+        [&quot;2025-02-03&quot;, &quot;1.0274&quot;, &quot;&quot;],
+        [&quot;2025-02-03&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;, &quot;9.9&quot;],
+    ],
+    ids=[&quot;too few fields&quot;, &quot;too many fields&quot;],
+)
+def test_wrong_field_count_rejects_the_file(row: list[str]) -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(build(GOOD_HEADER, [GOOD_ROW, row]))
+
+
+def test_blank_line_is_a_wrong_field_count() -&gt; None:
+    text = build(GOOD_HEADER, [GOOD_ROW]) + &quot;\n&quot;
+
+    with pytest.raises(RejectedFile):
+        parse_history(text)
+
+
+@pytest.mark.parametrize(
+    &quot;date&quot;,
+    [
+        &quot;2025-2-03&quot;,
+        &quot;2025-02-30&quot;,
+        &quot;2025-13-01&quot;,
+        &quot;2025/02/03&quot;,
+        &quot;03-02-2025&quot;,
+        &quot;2025-02-03T00:00&quot;,
+        &quot;&quot;,
+    ],
+    ids=[&quot;unpadded&quot;, &quot;impossible day&quot;, &quot;month thirteen&quot;, &quot;slashes&quot;, &quot;day first&quot;, &quot;timestamp&quot;, &quot;empty&quot;],
+)
+def test_malformed_or_impossible_date_rejects_the_file(date: str) -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(build(GOOD_HEADER, [GOOD_ROW, [date, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;]]))
+
+
+def test_repeated_date_rejects_the_file() -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(build(GOOD_HEADER, [GOOD_ROW, [&quot;2025-02-04&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;]]))
+
+
+@pytest.mark.parametrize(
+    &quot;value&quot;,
+    [&quot;1.0x&quot;, &quot;0&quot;, &quot;0.000&quot;, &quot;-1.5&quot;, &quot;.5&quot;, &quot;1.&quot;, &quot;&quot;, &quot;1,5&quot;, &quot; 1.0&quot;, &quot;1e3&quot;, &quot;+1.0&quot;],
+    ids=[
+        &quot;letter&quot;,
+        &quot;zero&quot;,
+        &quot;zero with decimals&quot;,
+        &quot;negative&quot;,
+        &quot;leading dot&quot;,
+        &quot;trailing dot&quot;,
+        &quot;empty&quot;,
+        &quot;comma decimal&quot;,
+        &quot;leading space&quot;,
+        &quot;exponent&quot;,
+        &quot;plus sign&quot;,
+    ],
+)
+def test_invalid_value_rejects_the_file(value: str) -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(build(GOOD_HEADER, [GOOD_ROW, [&quot;2025-02-03&quot;, value, &quot;159.01&quot;, &quot;&quot;]]))
+
+
+def test_invalid_later_row_rejects_even_when_first_row_is_valid() -&gt; None:
+    with pytest.raises(RejectedFile):
+        parse_history(
+            build(
+                GOOD_HEADER,
+                [GOOD_ROW, [&quot;2025-02-03&quot;, &quot;1.0274&quot;, &quot;159.01&quot;, &quot;&quot;], [&quot;2025-02-02&quot;, &quot;x&quot;, &quot;1&quot;, &quot;&quot;]],
+            )
+        )
+
+
+def test_rejection_produces_no_partial_result() -&gt; None:
+    text = build(GOOD_HEADER, [GOOD_ROW, [&quot;2025-02-03&quot;, &quot;bad&quot;, &quot;159.01&quot;, &quot;&quot;]])
+
+    with pytest.raises(RejectedFile):
+        parse_history(text)
+
+
+def test_rejected_file_is_an_exception() -&gt; None:
+    assert issubclass(RejectedFile, Exception)
+</pre></article>
+</main>
+</body>
+</html>

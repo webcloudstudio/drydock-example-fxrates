@@ -1,0 +1,28 @@
+I'll start by inspecting the build directory to see what already exists.The project is largely built. Next I'll read the test runner, the conftest, and the current test status.The suite already passes: 301 tests, exit 0. Before calling this done I need to check the spec's specific requirements: a non-loopback socket denial fixture, and the network-denied run.Two gaps against the spec: there is no autouse non-loopback socket guard in `conftest.py`, and I haven't yet checked whether any test reaches the working database. I'll check the subprocess tests and the stubbed fetch, and run the network-denied check as it stands.Both runs pass: the normal run and the network-denied `unshare -rn` run. The remaining gap is the spec's autouse guard, so I'll add it to `conftest.py`. It will block `connect`/`connect_ex` to any non-loopback host while leaving local Unix sockets alone.Next I'll add a test that proves the guard works in both directions: a remote connection is refused, and a loopback connection still succeeds.Now I'll run the new guard tests on their own, then the full suite under the normal run and the network-denied run.The network-denied run failed on my new loopback test. Under `unshare -rn` the loopback interface is down, so a real loopback connection can't work there at all. That's an environment limit, not a guard bug. I'll make that test skip only when loopback can't be bound, and cover the always-available local path with a Unix socket test.The bind probe passes with `lo` down, but the connect fails with ENETUNREACH. The skip check needs to test a real loopback connect, not just a bind.Both runs now exit 0. I'll do one quick coverage check of the spec's named areas (rounding, error statuses, effective date) against the existing test names.The offline suite now runs the full pytest suite and exits 0, both normally and with network access removed (`unshare -rn`). The guard that denies non-loopback sockets was the one missing piece; I added it.
+
+**Changes**
+- `tests/conftest.py`: an autouse fixture, `deny_non_loopback_sockets`, makes `connect` and `connect_ex` raise `OSError` for any non-loopback address. Unix-socket connections and `localhost` are still allowed.
+- `tests/test_network_guard.py` (new): tests that a remote connection is refused, that `connect_ex` reports the refusal, and that Unix-socket and loopback connections still work. The loopback test is skipped when loopback can't carry a connection, which is the case under `unshare -rn`.
+
+**Test runs**
+- `sh bin/test.sh`: 305 passed, exit 0. Log: `data/logs/test_2026-11-04_220929.log`.
+- `unshare -rn sh bin/test.sh`: 304 passed, 1 skipped (the loopback test), exit 0.
+
+**Existing coverage:** the suite already covered the commands, load rules, endpoints, effective-date rule, half-to-even rounding and error statuses, and it already used the stubbed `fetch.download_archive`. Nothing in the tests opens the configured working database; the `database_env` fixture clears the database variables for each test.
+
+**Decision for review (Low):** the loopback TCP test skips when the loopback interface is down, rather than failing. The Unix-socket test covers the allowed path without that dependency, so the guard's allow branch is still exercised under network denial.
+
+Nothing was staged or committed. `.drydock-tests/` was already untracked before this step and I left it alone.
+
+RESULT: SUCCESS
+
+FILES CHANGED:
+- tests/conftest.py
+- tests/test_network_guard.py
+
+SUMMARY:
+`sh bin/test.sh` runs the whole offline pytest suite and exits 0 (305 passed). The same suite also passes with the network removed via `unshare -rn sh bin/test.sh` (304 passed, 1 skipped, exit 0). Added the autouse non-loopback socket guard the spec requires, plus tests proving the guard refuses remote connections and still allows local ones.
+
+<blueprint-decisions>
+[{"spec":"FEATURE-OfflineTests.md","severity":"Low","subject":"Loopback TCP guard test skips when loopback is down","decision":"Under a network namespace with the loopback interface down, a real 127.0.0.1 connection cannot succeed. I skip the TCP loopback allow test in that case and cover the allow branch with an always-available Unix-socket test. Is that acceptable, or should the loopback test be required to run?"}]
+</blueprint-decisions>

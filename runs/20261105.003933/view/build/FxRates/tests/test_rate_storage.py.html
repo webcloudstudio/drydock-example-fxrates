@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/tests/test_rate_storage.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/tests/test_rate_storage.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/tests/test_rate_storage.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;rates.store_history: exact text storage, replacement of the same date and currency, and counts.&quot;&quot;&quot;
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+from fxrates_app.rates import store_history
+from persistence.testing import db_session
+
+
+def _stored(db, day: str) -&gt; dict[str, str]:
+    return {row.currency: row.rate for row in db.rates.list_by_date(date=day)}
+
+
+def test_rate_text_is_stored_exactly_including_trailing_zero() -&gt; None:
+    with db_session() as db:
+        store_history(db, [(&quot;2999-03-01&quot;, &quot;ZZA&quot;, &quot;1.10&quot;), (&quot;2999-03-01&quot;, &quot;ZZB&quot;, &quot;0.943&quot;)])
+
+        assert _stored(db, &quot;2999-03-01&quot;) == {&quot;ZZA&quot;: &quot;1.10&quot;, &quot;ZZB&quot;: &quot;0.943&quot;}
+
+
+def test_stored_rate_reads_back_as_str_not_float() -&gt; None:
+    with db_session() as db:
+        store_history(db, [(&quot;2999-03-02&quot;, &quot;ZZA&quot;, &quot;160.0&quot;)])
+
+        (row,) = db.rates.list_by_date(date=&quot;2999-03-02&quot;)
+        assert row.rate == &quot;160.0&quot;
+        assert isinstance(row.rate, str)
+
+
+def test_returns_distinct_date_count_and_entry_count() -&gt; None:
+    entries = [
+        (&quot;2999-03-03&quot;, &quot;ZZA&quot;, &quot;1.0&quot;),
+        (&quot;2999-03-03&quot;, &quot;ZZB&quot;, &quot;2.0&quot;),
+        (&quot;2999-03-04&quot;, &quot;ZZA&quot;, &quot;3.0&quot;),
+    ]
+    with db_session() as db:
+        assert store_history(db, entries) == (2, 3)
+
+
+def test_returns_zero_counts_for_no_entries() -&gt; None:
+    with db_session() as db:
+        assert store_history(db, []) == (0, 0)
+        assert db.rates.list_by_date(date=&quot;2999-03-05&quot;) == []
+
+
+def test_single_entry_returns_one_date_and_one_rate() -&gt; None:
+    with db_session() as db:
+        assert store_history(db, [(&quot;2999-03-06&quot;, &quot;ZZA&quot;, &quot;7.25&quot;)]) == (1, 1)
+
+
+def test_accepts_a_one_shot_iterable() -&gt; None:
+    def generate() -&gt; Iterator[tuple[str, str, str]]:
+        yield (&quot;2999-03-07&quot;, &quot;ZZA&quot;, &quot;4.5&quot;)
+        yield (&quot;2999-03-07&quot;, &quot;ZZB&quot;, &quot;5.5&quot;)
+
+    with db_session() as db:
+        assert store_history(db, generate()) == (1, 2)
+        assert _stored(db, &quot;2999-03-07&quot;) == {&quot;ZZA&quot;: &quot;4.5&quot;, &quot;ZZB&quot;: &quot;5.5&quot;}
+
+
+def test_loading_the_same_entries_twice_leaves_one_row_per_pair() -&gt; None:
+    entries = [(&quot;2999-03-08&quot;, &quot;ZZA&quot;, &quot;2.5&quot;), (&quot;2999-03-08&quot;, &quot;ZZB&quot;, &quot;3.75&quot;)]
+    with db_session() as db:
+        store_history(db, entries)
+        before = [(r.date, r.currency, r.rate) for r in db.rates.list_by_date(date=&quot;2999-03-08&quot;)]
+        total_before = len(db.rates.list_all())
+
+        store_history(db, entries)
+
+        after = [(r.date, r.currency, r.rate) for r in db.rates.list_by_date(date=&quot;2999-03-08&quot;)]
+        assert after == before
+        assert len(db.rates.list_all()) == total_before
+
+
+def test_changed_value_replaces_the_stored_rate() -&gt; None:
+    with db_session() as db:
+        store_history(db, [(&quot;2999-03-09&quot;, &quot;ZZA&quot;, &quot;5.5&quot;)])
+
+        store_history(db, [(&quot;2999-03-09&quot;, &quot;ZZA&quot;, &quot;5.6001&quot;)])
+
+        assert _stored(db, &quot;2999-03-09&quot;) == {&quot;ZZA&quot;: &quot;5.6001&quot;}
+
+
+def test_replacement_leaves_other_currencies_on_the_same_date_untouched() -&gt; None:
+    with db_session() as db:
+        store_history(db, [(&quot;2999-03-10&quot;, &quot;ZZA&quot;, &quot;1.1&quot;), (&quot;2999-03-10&quot;, &quot;ZZB&quot;, &quot;9.9&quot;)])
+
+        store_history(db, [(&quot;2999-03-10&quot;, &quot;ZZA&quot;, &quot;1.2&quot;)])
+
+        assert _stored(db, &quot;2999-03-10&quot;) == {&quot;ZZA&quot;: &quot;1.2&quot;, &quot;ZZB&quot;: &quot;9.9&quot;}
+
+
+def test_replacement_does_not_duplicate_the_pair_in_list_all() -&gt; None:
+    with db_session() as db:
+        store_history(db, [(&quot;2999-03-11&quot;, &quot;ZZA&quot;, &quot;1.0&quot;)])
+        store_history(db, [(&quot;2999-03-11&quot;, &quot;ZZA&quot;, &quot;2.0&quot;)])
+
+        matching = [r for r in db.rates.list_all() if (r.date, r.currency) == (&quot;2999-03-11&quot;, &quot;ZZA&quot;)]
+        assert [r.rate for r in matching] == [&quot;2.0&quot;]
+</pre></article>
+</main>
+</body>
+</html>

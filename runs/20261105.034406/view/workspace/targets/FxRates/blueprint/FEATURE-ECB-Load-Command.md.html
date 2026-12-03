@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>workspace/targets/FxRates/blueprint/FEATURE-ECB-Load-Command.md</title>
+<link rel="stylesheet" href="../../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>workspace/targets/FxRates/blueprint/FEATURE-ECB-Load-Command.md</h1><div class="filenav"><a href="../../../../../index.html">&larr; Report</a><a href="../../../../../workspace/targets/FxRates/blueprint/FEATURE-ECB-Load-Command.md">Raw file</a></div></header>
+<article class="doc"><hr>
+<p>drydock_blueprint_id: 77903acf-e43a-4627-a14b-2f312530ced1 drydock_core_id: 77903acf-e43a-4627-a14b-2f312530ced1</p>
+<hr>
+<h1>FEATURE: ECB Load Command</h1>
+<div class="scroll"><table><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Version</td><td>20261105 V1</td></tr><tr><td>Description</td><td>Loads a validated ECB CSV file through the command line.</td></tr><tr><td>Depends On</td><td>FEATURE-CLI-Foundation.md, FEATURE-ECB-Loader.md</td></tr><tr><td>Provides</td><td>fxrates load</td></tr><tr><td>Consumes</td><td>cli.main, load_ecb_file</td></tr></tbody></table></div>
+<h2>Purpose</h2>
+<p>Expose the ECB file loader through <code>fxrates load &lt;csv&gt;</code>. Successful loads print a two-line CSV summary: the header <code>dates,rates</code>, then the count of dates with at least one stored rate and the number of rates stored.</p>
+<h2>Behavior</h2>
+<ul><li>A successful load exits <code>0</code> and prints the loader’s date and rate counts in CSV format.</li><li>A wrong argument count exits <code>2</code>.</li><li>An unreadable file exits <code>1</code>.</li><li>A file rejected by the loader exits <code>3</code>.</li><li>A failed command writes no standard output and one diagnostic line to standard error.</li><li>The loader validates the complete file before writing, so a rejected file stores nothing.</li></ul>
+<h2>Programmatic Acceptance</h2>
+<p>=== AC load-command-summary ===<br>Intent: A valid staged ECB file loads successfully and the command reports the number of dates with rates and stored rates in its CSV output.<br>Requires: python-package=pytest; scope=test</p>
+<p>import csv import io from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;load&quot;, &quot;sources/eurofxref-hist_2025-01.csv&quot;) assert code == 0 rows = list(csv.reader(io.StringIO(out))) assert rows[0] == [&quot;dates&quot;, &quot;rates&quot;] assert rows[1] == [&quot;22&quot;, &quot;176&quot;] === END AC load-command-summary ===</p>
+<p>=== AC load-command-usage ===<br>Intent: The load command rejects a missing file argument with the source-defined usage exit code.<br>Requires: python-package=pytest; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;load&quot;) assert code == 2 === END AC load-command-usage ===</p>
+<p>=== AC load-command-operational-error ===<br>Intent: The load command reports an unreadable file with the source-defined operational exit code.<br>Requires: python-package=pytest; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;load&quot;, &quot;sources/no-such-file.csv&quot;) assert code == 1 === END AC load-command-operational-error ===</p>
+<p>=== AC load-command-rejected-file ===<br>Intent: A file with an invalid rate is rejected with the source-defined rejected-file exit code.<br>Requires: python-package=pytest; scope=test</p>
+<p>from cli.testing import cli_runner</p>
+<p>code, out, err = cli_runner(&quot;load&quot;, &quot;sources/eurofxref-hist_bad.csv&quot;) assert code == 3 === END AC load-command-rejected-file ===</p>
+<h2>User Acceptance</h2>
+<ul><li>None.</li></ul>
+<h2>Guardrails</h2>
+<ul><li>Preserve the loader’s full-file validation and atomicity guarantees.</li><li>On failure, emit no standard output and one diagnostic line to standard error.</li><li>Do not access the database outside the generated persistence library.</li></ul></article>
+</main>
+</body>
+</html>

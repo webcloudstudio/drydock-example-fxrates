@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>build/FxRates/app_server/validation.py</title>
+<link rel="stylesheet" href="../../../../assets/kit.css">
+</head>
+<body>
+<main>
+<header class="fileheader"><div class="kind">Run artifact</div><h1>build/FxRates/app_server/validation.py</h1><div class="filenav"><a href="../../../../index.html">&larr; Report</a><a href="../../../../build/FxRates/app_server/validation.py">Raw file</a></div></header>
+<article class="doc"><pre>&quot;&quot;&quot;Shared request validators for route parameters.
+
+Each type carries only a validator and no ``Path`` or ``Query`` marker, so it works as a path
+or query parameter. A failed validator is reported by FastAPI as status 422.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import datetime
+import re
+from typing import Annotated
+
+from pydantic import AfterValidator
+
+__all__ = [&quot;Amount&quot;, &quot;IsoDate&quot;, &quot;OptionalIsoDate&quot;]
+
+_ISO_DATE = re.compile(r&quot;[0-9]{4}-[0-9]{2}-[0-9]{2}&quot;)
+_AMOUNT = re.compile(r&quot;[0-9]+(\.[0-9]+)?&quot;)
+
+
+def _check_iso_date(value: str) -&gt; str:
+    if not _ISO_DATE.fullmatch(value):
+        raise ValueError(&quot;date must match YYYY-MM-DD&quot;)
+    # fromisoformat raises ValueError for impossible dates such as 2025-02-30.
+    datetime.date.fromisoformat(value)
+    return value
+
+
+def _check_optional_iso_date(value: str | None) -&gt; str | None:
+    if value is None:
+        return None
+    return _check_iso_date(value)
+
+
+def _check_amount(value: str) -&gt; str:
+    if not _AMOUNT.fullmatch(value):
+        raise ValueError(&quot;amount must match [0-9]+(\\.[0-9]+)?&quot;)
+    return value
+
+
+IsoDate = Annotated[str, AfterValidator(_check_iso_date)]
+&quot;&quot;&quot;A string in YYYY-MM-DD form that is a real calendar date.&quot;&quot;&quot;
+
+OptionalIsoDate = Annotated[str | None, AfterValidator(_check_optional_iso_date)]
+&quot;&quot;&quot;An IsoDate, or None when the parameter is omitted.&quot;&quot;&quot;
+
+Amount = Annotated[str, AfterValidator(_check_amount)]
+&quot;&quot;&quot;Digits with an optional fractional part, kept as the string given.&quot;&quot;&quot;
+</pre></article>
+</main>
+</body>
+</html>
